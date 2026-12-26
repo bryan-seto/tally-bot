@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Ledger, split } from '../src/ledger';
-import { askCard, balanceLine, changeCard, duplicateCard, question, savedCard, savedList, splitLabel, sumLine, today, undoneCard } from '../src/messages';
+import { askCard, balanceLine, changeCard, duplicateCard, monthLines, question, savedCard, savedList, splitLabel, sumLine, today, undoneCard } from '../src/messages';
 import { inferCategory, parseCents, parseExpense, readLine, readMessage } from '../src/parser';
 import { decide as decideOn, isOldDate, type ReceiptReading } from '../src/receipt';
 
@@ -107,6 +107,18 @@ describe('ledger', () => {
     expect(ledger.latest('Alex')).toBeNull();
     expect(ledger.changeAmount(id, 1400, 1000)).toBeNull();
   });
+  it("adds up each person's own share by month, whoever paid", () => {
+    const ledger = new Ledger(75);
+    ledger.add({ ...lunch, amountCents: 1001 }, 'Alex');
+    const { id } = ledger.add({ ...lunch, amountCents: 2000, date: '2026-01-31' }, 'Sam');
+    ledger.add({ ...lunch, amountCents: 500, date: '2026-02-01' }, 'Sam');
+    ledger.add({ ...lunch, amountCents: 500, date: '2025-01-05' }, 'Sam');
+    expect(ledger.monthSpending('2026-01-15')).toEqual({ alexCents: 2251, samCents: 750 });
+    ledger.changeAmount(id, 2000, 1000);
+    expect(ledger.monthSpending('2026-01-15')).toEqual({ alexCents: 1501, samCents: 500 });
+    ledger.undo(id);
+    expect(ledger.monthSpending('2026-01-15')).toEqual({ alexCents: 751, samCents: 250 });
+  });
   it('saves a photo once, even after Undo', () => {
     const ledger = new Ledger();
     const first = ledger.addPhoto('photo-1', lunch, 'Alex');
@@ -153,20 +165,21 @@ describe('possible duplicates', () => {
 });
 
 describe('messages', () => {
+  const none = { alexCents: 0, samCents: 0 };
   it('shows the date only when it is not today', () => {
     const saved = new Ledger().add(lunch, 'Alex');
-    expect(savedCard(saved, 400, '2026-01-05')).not.toContain('📅');
-    expect(savedCard(saved, 400, '2026-01-06')).toContain('📅 5 Jan 2026');
+    expect(savedCard(saved, 400, none, '2026-01-05')).not.toContain('📅');
+    expect(savedCard(saved, 400, none, '2026-01-06')).toContain('📅 5 Jan 2026');
   });
   it('fits the payer, split, debt, total and sum in one short message', () => {
     const ledger = new Ledger();
     ledger.add({ ...lunch, amountCents: 4000 }, 'Alex');
     const saved = ledger.add({ ...lunch, amountCents: 1500 }, 'Sam');
-    expect(savedCard(saved, ledger.balanceCents(), lunch.date)).toBe(
-      '✅ Saved\n🍜 Corner Cafe · $15.00\nSam paid · ⚖️ 50/50 → Alex owes $7.50\n\n💰 Sam owes Alex $12.50 in total\n$20.00 − $7.50 = $12.50');
+    expect(savedCard(saved, ledger.balanceCents(), ledger.monthSpending(saved.date), lunch.date)).toBe(
+      '✅ Saved\n🍜 Corner Cafe · $15.00\nSam paid · ⚖️ 50/50 → Alex owes $7.50\n\n🗓️ Spent in January\nAlex $27.50 (+$7.50)\nSam $27.50 (+$7.50)\n\n💰 Sam owes Alex $12.50 in total\n$20.00 − $7.50 = $12.50');
     expect([splitLabel(0), splitLabel(50), splitLabel(100)]).toEqual(['100% Sam', '50/50', '100% Alex']);
     expect(undoneCard([saved], 0)).toBe('🗑️ Removed\n🍜 Corner Cafe · $15.00\n\n🎉 All settled!');
-    expect(savedList([saved, saved], 0)).toMatch(/^✅ Saved 2\n/);
+    expect(savedList([saved, saved], 0, none)).toMatch(/^✅ Saved 2\n/);
   });
   it('shows a sum that adds up, whoever paid and whichever way the debt goes', () => {
     const cents = (text: string): number => Math.round(Number(text.replace('$', '')) * 100);
@@ -179,6 +192,12 @@ describe('messages', () => {
       expect(cents(a) + (sign === '−' ? -1 : 1) * cents(b)).toBe(cents(total));
       expect(cents(total)).toBe(Math.abs(after));
     }
+  });
+  it("counts an expense in its own month, and adds up several at once", () => {
+    const saved = new Ledger().add(lunch, 'Sam');
+    const month = { alexCents: 5000, samCents: 4000 };
+    expect(monthLines([saved, saved], month, '2026-03-01')).toEqual(['🗓️ Spent in January', 'Alex $50.00 (+$10.02)', 'Sam $40.00 (+$10.00)', '']);
+    expect(monthLines([saved], month, '2027-01-02')[0]).toBe('🗓️ Spent in January 2026');
   });
   it('asks one short question that names the expense', () => {
     const taxi = { amountCents: 800, description: 'taxi', category: 'Transport' };

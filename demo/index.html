@@ -124,6 +124,16 @@
     undo(id) {
       return this.expenses.delete(id);
     }
+    /** Each person's own share of a month's expenses, whoever paid. Takes any date in that month. */
+    monthSpending(date) {
+      const total = { alexCents: 0, samCents: 0 };
+      for (const expense of this.expenses.values()) {
+        if (expense.date.slice(0, 7) !== date.slice(0, 7)) continue;
+        total.alexCents += expense.alexShareCents;
+        total.samCents += expense.samShareCents;
+      }
+      return total;
+    }
     /** Positive: Sam owes Alex. Negative: Alex owes Sam. */
     balanceCents() {
       let balance = 0;
@@ -193,7 +203,22 @@ ${TYPE_IT}`
     const [first, second] = before * side >= 0 ? [before * side, added * side] : [added * side, before * side];
     return `${short(first)} ${second < 0 ? "\u2212" : "+"} ${short(Math.abs(second))} = ${short(Math.abs(balanceCents))}`;
   }
-  function savedCard(expense, balanceCents, todayDate = today(), heading = "\u2705 Saved") {
+  function monthLines(expenses, month, todayDate = today()) {
+    const { date } = expenses[0];
+    const name = new Intl.DateTimeFormat("en-SG", {
+      timeZone: "UTC",
+      month: "long",
+      ...date.slice(0, 4) === todayDate.slice(0, 4) ? {} : { year: "numeric" }
+    }).format(/* @__PURE__ */ new Date(`${date}T00:00:00Z`));
+    const added = (key) => short(expenses.reduce((sum, e) => sum + e[key], 0));
+    return [
+      `\u{1F5D3}\uFE0F Spent in ${name}`,
+      `Alex ${short(month.alexCents)} (+${added("alexShareCents")})`,
+      `Sam ${short(month.samCents)} (+${added("samShareCents")})`,
+      ""
+    ];
+  }
+  function savedCard(expense, balanceCents, month, todayDate = today(), heading = "\u2705 Saved") {
     const owed = expense.paidBy === "Alex" ? expense.samShareCents : expense.alexShareCents;
     const other = expense.paidBy === "Alex" ? "Sam" : "Alex";
     const sum = sumLine(expense, balanceCents);
@@ -203,11 +228,12 @@ ${TYPE_IT}`
       ...expense.date === todayDate ? [] : [`\u{1F4C5} ${day(expense.date)}`],
       `${expense.paidBy} paid \xB7 \u2696\uFE0F ${splitLabel(expense.alexPercent)} \u2192 ${owed > 0 ? `${other} owes ${short(owed)}` : "nothing owed"}`,
       "",
+      ...monthLines([expense], month, todayDate),
       balanceLine(balanceCents),
       ...sum ? [sum] : []
     ].join("\n");
   }
-  var savedList = (expenses, balanceCents) => [`\u2705 Saved ${expenses.length}`, ...expenses.map(title), "", balanceLine(balanceCents)].join("\n");
+  var savedList = (expenses, balanceCents, month) => [`\u2705 Saved ${expenses.length}`, ...expenses.map(title), "", ...monthLines(expenses, month), balanceLine(balanceCents)].join("\n");
   var undoneCard = (expenses, balanceCents) => [`\u{1F5D1}\uFE0F Removed${expenses.length > 1 ? ` ${expenses.length}` : ""}`, ...expenses.map(title), "", balanceLine(balanceCents)].join("\n");
   function question(about, expense) {
     const ask2 = { payer: "Who paid?", amount: `Is that ${short(expense.amountCents)}?`, expense: `Is this an expense of ${short(expense.amountCents)}?` }[about];
@@ -403,7 +429,8 @@ Not changed yet`;
     log.scrollTop = log.scrollHeight;
   }
   function showSaved(node, expenses, heading) {
-    const text = expenses.length === 1 ? savedCard(expenses[0], ledger.balanceCents(), today(), heading) : savedList(expenses, ledger.balanceCents());
+    const month = ledger.monthSpending(expenses[0].date);
+    const text = expenses.length === 1 ? savedCard(expenses[0], ledger.balanceCents(), month, today(), heading) : savedList(expenses, ledger.balanceCents(), month);
     show(node, text, [{ label: expenses.length > 1 ? "\u21A9\uFE0F Undo all" : "\u21A9\uFE0F Undo", run: () => {
       const removed = expenses.filter(({ id }) => ledger.undo(id));
       show(node, undoneCard(removed.length ? removed : expenses, ledger.balanceCents()));

@@ -10,6 +10,8 @@ export interface Expense extends ReceiptExpense {
   samShareCents: number;
 }
 
+export interface Spending { alexCents: number; samCents: number }
+
 export type PhotoResult =
   | { status: 'saved' | 'already_saved'; expense: Expense }
   | { status: 'undone_before' };
@@ -82,6 +84,17 @@ export class Ledger {
 
   undo(id: number): boolean {
     return this.expenses.delete(id);
+  }
+
+  /** Each person's own share of a month's expenses, whoever paid. Takes any date in that month. */
+  monthSpending(date: string): Spending {
+    const total: Spending = { alexCents: 0, samCents: 0 };
+    for (const expense of this.expenses.values()) {
+      if (expense.date.slice(0, 7) !== date.slice(0, 7)) continue;
+      total.alexCents += expense.alexShareCents;
+      total.samCents += expense.samShareCents;
+    }
+    return total;
   }
 
   /** Positive: Sam owes Alex. Negative: Alex owes Sam. */

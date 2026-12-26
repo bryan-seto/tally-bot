@@ -4,12 +4,13 @@
 
 **[Try the demo](https://bryan-seto.github.io/tally-bot/demo/)**
 
-![The bot saves a lunch and shows the new total, stays quiet when asked about dinner at 7, and asks who paid when a name is misspelt](docs/images/demo.png)
+![The bot saves a lunch, shows what each person has spent this month and the new total, stays quiet when asked about dinner at 7, and asks who paid when a name is misspelt](docs/images/demo.png)
 
 This repo is a public showcase: the product thinking, a demo to try, and a small, cleaned-up version of the core rules. The live bot is in a private repo because it handles real expenses. Everything here uses made-up people and data.
 
 ## What's new
 
+- **26 December 2026:** Every saved expense now also shows what each person has spent this month, and how much this expense added. It counts each person's own share, whoever paid.
 - **26 December 2026:** The bot now knows when to stay quiet. A clear expense saves straight away with one short message that shows how the total was worked out. If something is unclear, such as a misspelt name, it asks one question before saving. Chat like "Dinner at 7?" gets no reply, and "change to 14" offers to fix your last expense.
 - **26 December 2026:** Each saved expense now has buttons to change the split or who paid, and a tap updates the same message. The message is shorter and includes the new total, so the bot no longer sends a second one with the balance.
 - **26 December 2026:** Bills that repeat every month can now be added once, in the chat, and the bot records them on the day you choose. It also asks before saving a receipt with an old date, which is usually a misread year, and stays quiet when a message is just chat that happens to have a number in it.
@@ -28,7 +29,7 @@ So I built a bot for the chat we already use. Most expenses take one message: ty
 
 | You send | The bot does |
 |---|---|
-| `12.50 lunch` | Saves it, splits it and shows how the total changed |
+| `12.50 lunch` | Saves it, splits it, and shows what each person has spent this month and the new total |
 | `8 taxi paid by Samm` | Asks who paid, and saves nothing until you tap |
 | `Dinner at 7?` | Nothing. It's chat |
 | `change to 14` | Offers to change your last expense, and names it |

@@ -68,7 +68,10 @@ function react(mine: HTMLElement, emoji: string): void {
 }
 
 function showSaved(node: HTMLElement, expenses: Expense[], heading?: string): void {
-  const text = expenses.length === 1 ? savedCard(expenses[0], ledger.balanceCents(), today(), heading) : savedList(expenses, ledger.balanceCents());
+  const month = ledger.monthSpending(expenses[0].date);
+  const text = expenses.length === 1
+    ? savedCard(expenses[0], ledger.balanceCents(), month, today(), heading)
+    : savedList(expenses, ledger.balanceCents(), month);
   show(node, text, [{ label: expenses.length > 1 ? '↩️ Undo all' : '↩️ Undo', run: () => {
     const removed = expenses.filter(({ id }) => ledger.undo(id));
     show(node, undoneCard(removed.length ? removed : expenses, ledger.balanceCents()));

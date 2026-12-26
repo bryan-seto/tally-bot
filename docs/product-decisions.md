@@ -96,7 +96,22 @@ To keep the message short, the buttons for changing the split and payer were rep
 
 **Trade-off:** changing a split takes more steps than before.
 
-## 10. What testing changed
+## 10. Show what each person has spent, not only who owes whom
+
+"Sam owes Alex $12.50" says nothing about how much either of them is spending. Four versions of the message were mocked up and compared before anything was built.
+
+| Option | Shows |
+|---|---|
+| Each person's part of this expense | What this one cost me |
+| What each person has paid at the shop | Who has been paying |
+| Each person's own share this month | How much I have spent so far |
+| **This expense and the month together** | Chosen: "Alex $27.50 (+$7.50)" answers both on one line |
+
+It counts each person's own share, because paying the bill for two people isn't the same as spending it all. An older receipt counts in its own month. If the month can't be worked out, the live bot still confirms the expense and leaves these lines out.
+
+**Trade-off:** the message is three lines longer.
+
+## 11. What testing changed
 
 | Seen in testing | Change |
 |---|---|

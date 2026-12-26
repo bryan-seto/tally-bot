@@ -1,4 +1,4 @@
-import type { Expense } from './ledger';
+import type { Expense, Spending } from './ledger';
 import type { TypedExpense } from './parser';
 import type { Doubt, ReceiptExpense, Refusal } from './receipt';
 
@@ -67,8 +67,23 @@ export function sumLine(expense: Expense, balanceCents: number): string | null {
   return `${short(first)} ${second < 0 ? '−' : '+'} ${short(Math.abs(second))} = ${short(Math.abs(balanceCents))}`;
 }
 
+/** What each person has spent in the expense's own month, and how much of it was just added. */
+export function monthLines(expenses: Expense[], month: Spending, todayDate = today()): string[] {
+  const { date } = expenses[0];
+  const name = new Intl.DateTimeFormat('en-SG', {
+    timeZone: 'UTC', month: 'long', ...(date.slice(0, 4) === todayDate.slice(0, 4) ? {} : { year: 'numeric' }),
+  }).format(new Date(`${date}T00:00:00Z`));
+  const added = (key: 'alexShareCents' | 'samShareCents'): string => short(expenses.reduce((sum, e) => sum + e[key], 0));
+  return [
+    `🗓️ Spent in ${name}`,
+    `Alex ${short(month.alexCents)} (+${added('alexShareCents')})`,
+    `Sam ${short(month.samCents)} (+${added('samShareCents')})`,
+    '',
+  ];
+}
+
 /** Typed expenses and receipts share this card. The date appears only when it is not today. */
-export function savedCard(expense: Expense, balanceCents: number, todayDate = today(), heading = '✅ Saved'): string {
+export function savedCard(expense: Expense, balanceCents: number, month: Spending, todayDate = today(), heading = '✅ Saved'): string {
   const owed = expense.paidBy === 'Alex' ? expense.samShareCents : expense.alexShareCents;
   const other = expense.paidBy === 'Alex' ? 'Sam' : 'Alex';
   const sum = sumLine(expense, balanceCents);
@@ -78,14 +93,15 @@ export function savedCard(expense: Expense, balanceCents: number, todayDate = to
     ...(expense.date === todayDate ? [] : [`📅 ${day(expense.date)}`]),
     `${expense.paidBy} paid · ⚖️ ${splitLabel(expense.alexPercent)} → ${owed > 0 ? `${other} owes ${short(owed)}` : 'nothing owed'}`,
     '',
+    ...monthLines([expense], month, todayDate),
     balanceLine(balanceCents),
     ...(sum ? [sum] : []),
   ].join('\n');
 }
 
-/** Several expenses from one message share one card, with the total only. */
-export const savedList = (expenses: Expense[], balanceCents: number): string =>
-  [`✅ Saved ${expenses.length}`, ...expenses.map(title), '', balanceLine(balanceCents)].join('\n');
+/** Several expenses from one message share one card. They all have the same date. */
+export const savedList = (expenses: Expense[], balanceCents: number, month: Spending): string =>
+  [`✅ Saved ${expenses.length}`, ...expenses.map(title), '', ...monthLines(expenses, month), balanceLine(balanceCents)].join('\n');
 
 export const undoneCard = (expenses: Expense[], balanceCents: number): string =>
   [`🗑️ Removed${expenses.length > 1 ? ` ${expenses.length}` : ''}`, ...expenses.map(title), '', balanceLine(balanceCents)].join('\n');
