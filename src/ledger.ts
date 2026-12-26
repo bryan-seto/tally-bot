@@ -54,6 +54,18 @@ export class Ledger {
     return expense ? { status: 'already_saved', expense } : { status: 'undone_before' };
   }
 
+  /** The newest saved expense with the same amount and date, typed or from a photo. */
+  findMatch({ amountCents, date }: ReceiptExpense): Expense | null {
+    return [...this.expenses.values()].reverse().find(e => e.amountCents === amountCents && e.date === date) ?? null;
+  }
+
+  /** Remembers a second photo of a saved expense. Returns false if that expense was undone meanwhile. */
+  linkPhoto(photoId: string, id: number): boolean {
+    if (!this.expenses.has(id)) return false;
+    this.photos.set(photoId, id);
+    return true;
+  }
+
   undo(id: number): boolean {
     return this.expenses.delete(id);
   }

@@ -95,6 +95,16 @@
       const expense = this.expenses.get(id);
       return expense ? { status: "already_saved", expense } : { status: "undone_before" };
     }
+    /** The newest saved expense with the same amount and date, typed or from a photo. */
+    findMatch({ amountCents, date }) {
+      return [...this.expenses.values()].reverse().find((e) => e.amountCents === amountCents && e.date === date) ?? null;
+    }
+    /** Remembers a second photo of a saved expense. Returns false if that expense was undone meanwhile. */
+    linkPhoto(photoId, id) {
+      if (!this.expenses.has(id)) return false;
+      this.photos.set(photoId, id);
+      return true;
+    }
     undo(id) {
       return this.expenses.delete(id);
     }
@@ -171,7 +181,16 @@ ${TYPE_IT}`
       "If not, tap Cancel and type it in, e.g. 12.50 lunch."
     ].join("\n");
   }
+  function duplicateCard(match, doubt) {
+    return [
+      "\u{1F914} This may already be saved. Nothing added yet.",
+      `/${match.id} ${match.description}, ${money(match.amountCents)}, ${day(match.date)}, paid by ${match.paidBy}`,
+      ...doubt ? [`\u2753 Also not sure about the amount: ${DOUBTS[doubt]}`] : [],
+      "Is this the same one?"
+    ].join("\n");
+  }
   var refusal = (reason) => REFUSALS[reason];
+  var skipped = (id) => `\u{1F44D} Skipped. Already saved as /${id}, so nothing was added.`;
   var alreadySaved = (id) => `Already saved as /${id}. Nothing was added.`;
 
   // src/parser.ts
@@ -246,6 +265,12 @@ ${TYPE_IT}`
       reading: receipt({ ...purchase, description: "Sunrise Cafe", amountCents: 1300, date: today() })
     },
     {
+      id: "clear-2",
+      label: "Same receipt, new photo",
+      picture: " SUNRISE CAFE\n\n Laksa         9.80\n Iced tea      3.20\n ------------------\n TOTAL    SGD 13.00",
+      reading: receipt({ ...purchase, description: "Sunrise Cafe", amountCents: 1300, date: today() })
+    },
+    {
       id: "older",
       label: "Receipt from another day",
       picture: "HARBOUR BOOKS\n05/01/26\n\nPaperback     29.50\n-------------------\nTOTAL     SGD 29.50",
@@ -308,18 +333,32 @@ ${TYPE_IT}`
     const reply = bubble();
     show(reply, READING);
     setTimeout(() => {
+      const decision = decide(sample.reading);
+      if (decision.action === "refuse") return show(reply, refusal(decision.reason));
+      const { expense } = decision;
+      const doubt = decision.action === "ask" ? decision.doubt : void 0;
       const save = () => {
-        const expense = decision.action === "refuse" ? null : decision.expense;
-        if (!expense) return;
         const result = ledger.addPhoto(sample.id, expense, person2);
         if (result.status === "saved") showSaved(reply, result.expense);
         else show(reply, result.status === "already_saved" ? alreadySaved(result.expense.id) : UNDONE_BEFORE);
       };
-      const decision = decide(sample.reading);
-      if (decision.action === "refuse") show(reply, refusal(decision.reason));
-      else if (decision.action === "save" || ledger.photo(sample.id)) save();
-      else show(reply, askCard(decision.expense, decision.doubt, person2), [
-        { label: "\u2705 Confirm", run: save },
+      const askIfSame = (seenId) => {
+        const match = ledger.photo(sample.id) ? null : ledger.findMatch(expense);
+        if (!match || match.id === seenId) return false;
+        show(reply, duplicateCard(match, doubt), [
+          { label: "Same, skip", run: () => show(reply, ledger.linkPhoto(sample.id, match.id) ? skipped(match.id) : CANCELLED) },
+          { label: "Different, save", run: () => {
+            if (!askIfSame(match.id)) save();
+          } }
+        ]);
+        return true;
+      };
+      if (askIfSame()) return;
+      if (!doubt || ledger.photo(sample.id)) save();
+      else show(reply, askCard(expense, doubt, person2), [
+        { label: "\u2705 Confirm", run: () => {
+          if (!askIfSame()) save();
+        } },
         { label: "Cancel", run: () => show(reply, CANCELLED) }
       ]);
     }, 900);
@@ -338,7 +377,7 @@ ${TYPE_IT}`
     if (input.value.trim()) sendText(input.value.trim(), person());
     input.value = "";
   });
-  show(bubble(), "Hi! Type an expense like 12.50 lunch, or send a receipt photo. Tip: send the same receipt twice, or undo it and send it again.");
+  show(bubble(), "Hi! Type an expense like 12.50 lunch, or send a receipt photo. Try this: send the clear receipt, then the new photo of it.");
 })();
 </script>
 </body>

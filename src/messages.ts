@@ -74,5 +74,16 @@ export function askCard(expense: ReceiptExpense, doubt: Doubt, paidBy: string): 
   ].join('\n');
 }
 
+/** Shows the earlier expense, so the person can compare the two before choosing. */
+export function duplicateCard(match: Expense, doubt?: Doubt): string {
+  return [
+    '🤔 This may already be saved. Nothing added yet.',
+    `/${match.id} ${match.description}, ${money(match.amountCents)}, ${day(match.date)}, paid by ${match.paidBy}`,
+    ...(doubt ? [`❓ Also not sure about the amount: ${DOUBTS[doubt]}`] : []),
+    'Is this the same one?',
+  ].join('\n');
+}
+
 export const refusal = (reason: Refusal): string => REFUSALS[reason];
+export const skipped = (id: number): string => `👍 Skipped. Already saved as /${id}, so nothing was added.`;
 export const alreadySaved = (id: number): string => `Already saved as /${id}. Nothing was added.`;

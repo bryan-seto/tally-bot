@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Ledger, split } from '../src/ledger';
-import { askCard, balanceLine, savedCard, today } from '../src/messages';
+import { askCard, balanceLine, duplicateCard, savedCard, today } from '../src/messages';
 import { inferCategory, parseCents, parseExpense, parseExpenses } from '../src/parser';
 import { decide, type ReceiptReading } from '../src/receipt';
 
@@ -85,6 +85,39 @@ describe('ledger', () => {
     if (first.status === 'saved') ledger.undo(first.expense.id);
     expect(ledger.addPhoto('photo-1', lunch, 'Alex').status).toBe('undone_before');
     expect(ledger.balanceCents()).toBe(0);
+  });
+});
+
+describe('possible duplicates', () => {
+  it('matches the same amount and date, whatever the name', () => {
+    const ledger = new Ledger();
+    const typed = ledger.add({ ...lunch, description: 'lunch' }, 'Sam');
+    expect(ledger.findMatch(lunch)).toBe(typed);
+    expect(ledger.findMatch({ ...lunch, amountCents: 1002 })).toBeNull();
+    expect(ledger.findMatch({ ...lunch, date: '2026-01-06' })).toBeNull();
+  });
+  it('shows the newest match, and none once they are undone', () => {
+    const ledger = new Ledger();
+    const [first, second] = [ledger.add(lunch, 'Alex'), ledger.add(lunch, 'Sam')];
+    expect(ledger.findMatch(lunch)).toBe(second);
+    ledger.undo(second.id);
+    expect(ledger.findMatch(lunch)).toBe(first);
+    ledger.undo(first.id);
+    expect(ledger.findMatch(lunch)).toBeNull();
+    expect(ledger.linkPhoto('photo-2', first.id)).toBe(false);
+  });
+  it('remembers a skipped photo without changing the balance', () => {
+    const ledger = new Ledger();
+    const saved = ledger.add(lunch, 'Alex');
+    expect(ledger.linkPhoto('photo-2', saved.id)).toBe(true);
+    expect(ledger.addPhoto('photo-2', lunch, 'Sam').status).toBe('already_saved');
+    expect(ledger.balanceCents()).toBe(500);
+  });
+  it('shows the earlier expense, and any doubt about the amount', () => {
+    const saved = new Ledger().add(lunch, 'Alex');
+    expect(duplicateCard(saved)).toContain('/1 Corner Cafe, SGD 10.01, 5 Jan 2026, paid by Alex');
+    expect(duplicateCard(saved)).not.toContain('not sure');
+    expect(duplicateCard(saved, 'handwritten')).toContain('handwritten tip or amount');
   });
 });
 

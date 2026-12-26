@@ -10,6 +10,7 @@ This repo is a public showcase: the product thinking, a demo to try, and a small
 
 ## What's new
 
+- **26 December 2026:** The bot now asks before saving a receipt that may already be saved, such as when both people send a photo of the same one.
 - **December 2026:** Clear receipts now save themselves, with Undo. If the bot isn't sure, it tells you why and asks first.
 
 ## The problem
@@ -27,6 +28,7 @@ So I built a bot for the chat we already use. Most expenses take one message: ty
 | A receipt with an uncertain total | Says what it isn't sure about, and waits for **Confirm** |
 | An unreadable receipt | Saves nothing, and says what to do next |
 | The same photo twice | Recognises it and adds nothing |
+| A receipt that matches a saved expense | Shows the earlier one and asks if it's the same |
 
 ## Product decisions
 
@@ -54,7 +56,7 @@ npm test
 |---|---|
 | [`src/parser.ts`](src/parser.ts) | Reads typed expenses, and refuses unclear ones instead of guessing |
 | [`src/receipt.ts`](src/receipt.ts) | Decides whether to save, ask or refuse |
-| [`src/ledger.ts`](src/ledger.ts) | Splits to the exact cent, tracks the balance, and handles Undo and repeat photos |
+| [`src/ledger.ts`](src/ledger.ts) | Splits to the exact cent, tracks the balance, handles Undo and repeat photos, and finds possible duplicates |
 | [`src/messages.ts`](src/messages.ts) | Every message the bot sends |
 
 The live bot uses TypeScript, Telegram, PostgreSQL and an AI model that reads receipts. Its hosting, database and AI connection aren't included here.

@@ -1,5 +1,5 @@
 import { Ledger, type Expense, type Person } from '../src/ledger';
-import { alreadySaved, askCard, balanceLine, CANCELLED, READING, refusal, savedCard, today, TYPED_HELP, UNDONE, UNDONE_BEFORE } from '../src/messages';
+import { alreadySaved, askCard, balanceLine, CANCELLED, duplicateCard, READING, refusal, savedCard, skipped, today, TYPED_HELP, UNDONE, UNDONE_BEFORE } from '../src/messages';
 import { parseExpenses } from '../src/parser';
 import { decide, type ReceiptReading } from '../src/receipt';
 
@@ -15,6 +15,9 @@ const receipt = (item: ReceiptReading['purchases'][number], complete = true): Re
 const samples: Sample[] = [
   { id: 'clear', label: 'Clear receipt',
     picture: 'SUNRISE CAFE\n\nLaksa          9.80\nIced tea       3.20\n-------------------\nTOTAL     SGD 13.00',
+    reading: receipt({ ...purchase, description: 'Sunrise Cafe', amountCents: 1300, date: today() }) },
+  { id: 'clear-2', label: 'Same receipt, new photo',
+    picture: ' SUNRISE CAFE\n\n Laksa         9.80\n Iced tea      3.20\n ------------------\n TOTAL    SGD 13.00',
     reading: receipt({ ...purchase, description: 'Sunrise Cafe', amountCents: 1300, date: today() }) },
   { id: 'older', label: 'Receipt from another day',
     picture: 'HARBOUR BOOKS\n05/01/26\n\nPaperback     29.50\n-------------------\nTOTAL     SGD 29.50',
@@ -72,18 +75,29 @@ function sendReceipt(sample: Sample, person: Person): void {
   const reply = bubble();
   show(reply, READING);
   setTimeout(() => {
+    const decision = decide(sample.reading);
+    if (decision.action === 'refuse') return show(reply, refusal(decision.reason));
+    const { expense } = decision;
+    const doubt = decision.action === 'ask' ? decision.doubt : undefined;
     const save = (): void => {
-      const expense = decision.action === 'refuse' ? null : decision.expense;
-      if (!expense) return;
       const result = ledger.addPhoto(sample.id, expense, person);
       if (result.status === 'saved') showSaved(reply, result.expense);
       else show(reply, result.status === 'already_saved' ? alreadySaved(result.expense.id) : UNDONE_BEFORE);
     };
-    const decision = decide(sample.reading);
-    if (decision.action === 'refuse') show(reply, refusal(decision.reason));
-    else if (decision.action === 'save' || ledger.photo(sample.id)) save();
-    else show(reply, askCard(decision.expense, decision.doubt, person), [
-      { label: '✅ Confirm', run: save }, { label: 'Cancel', run: () => show(reply, CANCELLED) },
+    /** Asks about a matching expense, unless the person has already said it is a different one. */
+    const askIfSame = (seenId?: number): boolean => {
+      const match = ledger.photo(sample.id) ? null : ledger.findMatch(expense);
+      if (!match || match.id === seenId) return false;
+      show(reply, duplicateCard(match, doubt), [
+        { label: 'Same, skip', run: () => show(reply, ledger.linkPhoto(sample.id, match.id) ? skipped(match.id) : CANCELLED) },
+        { label: 'Different, save', run: () => { if (!askIfSame(match.id)) save(); } },
+      ]);
+      return true;
+    };
+    if (askIfSame()) return;
+    if (!doubt || ledger.photo(sample.id)) save();
+    else show(reply, askCard(expense, doubt, person), [
+      { label: '✅ Confirm', run: () => { if (!askIfSame()) save(); } }, { label: 'Cancel', run: () => show(reply, CANCELLED) },
     ]);
   }, 900);
 }
@@ -102,4 +116,4 @@ $('form').addEventListener('submit', event => {
   if (input.value.trim()) sendText(input.value.trim(), person());
   input.value = '';
 });
-show(bubble(), 'Hi! Type an expense like 12.50 lunch, or send a receipt photo. Tip: send the same receipt twice, or undo it and send it again.');
+show(bubble(), 'Hi! Type an expense like 12.50 lunch, or send a receipt photo. Try this: send the clear receipt, then the new photo of it.');

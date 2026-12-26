@@ -22,11 +22,24 @@ People resend photos when a chat is slow. The bot remembers each photo it has sa
 
 **Trade-off:** adding an undone receipt again means typing it. The bot says so.
 
-## 4. Release in two steps
+## 4. Ask when it may be the same expense
+
+Two people can each send a photo of the same receipt, or one can type it and the other send the photo. If the amount and date match a saved expense, the bot shows that expense and asks. The choices are "Same, skip" and "Different, save".
+
+| Option | Why not |
+|---|---|
+| Save both | The balance is wrong until someone notices |
+| Skip the second one | Two real purchases can cost the same on the same day |
+| Match the shop name too | The same purchase can be named differently, such as "lunch" and the shop's name |
+| **Ask when amount and date match** | Chosen: it catches the common cases, and a person decides |
+
+**Trade-off:** two real purchases with the same amount and date need one extra tap.
+
+## 5. Release in two steps
 
 Auto-save first went live switched off, to check that nothing else had changed. It was then switched on and tested with made-up receipts: save, resend, undo. Each test was removed afterwards.
 
-## 5. What testing changed
+## 6. What testing changed
 
 | Seen in testing | Change |
 |---|---|
@@ -37,7 +50,7 @@ Auto-save first went live switched off, to check that nothing else had changed. 
 
 ## Known gaps
 
-- Two different photos of the same paper receipt count as two expenses.
+- The duplicate question is only for photos. Typing an expense that is already saved adds it again.
 - Receipts in other currencies are refused. You type the SGD amount instead.
 - Receipts are sent one photo at a time. Albums are refused.
 - It is built for exactly two people.
