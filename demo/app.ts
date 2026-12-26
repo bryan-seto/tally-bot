@@ -19,7 +19,7 @@ const samples: Sample[] = [
   { id: 'clear-2', label: 'Same receipt, new photo',
     picture: ' SUNRISE CAFE\n\n Laksa         9.80\n Iced tea      3.20\n ------------------\n TOTAL    SGD 13.00',
     reading: receipt({ ...purchase, description: 'Sunrise Cafe', amountCents: 1300, date: today() }) },
-  { id: 'older', label: 'Receipt from another day',
+  { id: 'older', label: 'Receipt with an old date',
     picture: 'HARBOUR BOOKS\n05/01/26\n\nPaperback     29.50\n-------------------\nTOTAL     SGD 29.50',
     reading: receipt({ ...purchase, description: 'Harbour Books', category: 'Shopping', amountCents: 2950, date: '2026-01-05' }) },
   { id: 'hand', label: 'Handwritten total',
@@ -75,10 +75,10 @@ function sendReceipt(sample: Sample, person: Person): void {
   const reply = bubble();
   show(reply, READING);
   setTimeout(() => {
-    const decision = decide(sample.reading);
+    const decision = decide(sample.reading, today());
     if (decision.action === 'refuse') return show(reply, refusal(decision.reason));
     const { expense } = decision;
-    const doubt = decision.action === 'ask' ? decision.doubt : undefined;
+    const { doubt, oldDate } = decision.action === 'ask' ? decision : { doubt: undefined, oldDate: false };
     const save = (): void => {
       const result = ledger.addPhoto(sample.id, expense, person);
       if (result.status === 'saved') showSaved(reply, result.expense);
@@ -88,15 +88,15 @@ function sendReceipt(sample: Sample, person: Person): void {
     const askIfSame = (seenId?: number): boolean => {
       const match = ledger.photo(sample.id) ? null : ledger.findMatch(expense);
       if (!match || match.id === seenId) return false;
-      show(reply, duplicateCard(match, doubt), [
+      show(reply, duplicateCard(match, doubt, oldDate), [
         { label: 'Same, skip', run: () => show(reply, ledger.linkPhoto(sample.id, match.id) ? skipped(match.id) : CANCELLED) },
         { label: 'Different, save', run: () => { if (!askIfSame(match.id)) save(); } },
       ]);
       return true;
     };
     if (askIfSame()) return;
-    if (!doubt || ledger.photo(sample.id)) save();
-    else show(reply, askCard(expense, doubt, person), [
+    if (decision.action === 'save' || ledger.photo(sample.id)) save();
+    else show(reply, askCard(expense, person, doubt, oldDate), [
       { label: '✅ Confirm', run: () => { if (!askIfSame()) save(); } }, { label: 'Cancel', run: () => show(reply, CANCELLED) },
     ]);
   }, 900);

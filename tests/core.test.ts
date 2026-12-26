@@ -2,18 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { Ledger, split } from '../src/ledger';
 import { askCard, balanceLine, duplicateCard, savedCard, today } from '../src/messages';
 import { inferCategory, parseCents, parseExpense, parseExpenses } from '../src/parser';
-import { decide, type ReceiptReading } from '../src/receipt';
+import { decide as decideOn, isOldDate, type ReceiptReading } from '../src/receipt';
 
 const lunch = { description: 'Corner Cafe', amountCents: 1001, date: '2026-01-05', category: 'Food' };
 const reading = (purchase: Partial<ReceiptReading['purchases'][number]> = {}, rest: Partial<ReceiptReading> = {}): ReceiptReading => ({
   isReceipt: true, complete: true, ...rest,
   purchases: [{ ...lunch, currency: 'SGD', isPrintedFinalTotal: true, ...purchase }],
 });
+const decide = (value: ReceiptReading, today = '2026-01-06') => decideOn(value, today);
 
 describe('typed expenses', () => {
   it.each([
     ['12.50 lunch', 1250, 'lunch'], ['lunch 12.50', 1250, 'lunch'], ['$5 coffee', 500, 'coffee'],
     ['S$1,250.00 hotel', 125000, 'hotel'], ['SGD 8 taxi home', 800, 'taxi home'], ['20 2 movie tickets', 2000, '2 movie tickets'],
+    ['swimming 3 lessons 90', 9000, 'swimming 3 lessons'],
   ])('reads %s', (text, amountCents, description) => {
     expect(parseExpense(text)).toMatchObject({ amountCents, description });
   });
@@ -39,6 +41,12 @@ describe('receipts', () => {
   });
   it('never saves when a doubt contradicts a certain total', () => {
     expect(decide(reading({ doubt: 'handwritten' }))).toMatchObject({ action: 'ask', doubt: 'handwritten' });
+  });
+  it('asks about a clear receipt only when its date is more than 60 days old', () => {
+    expect([isOldDate('2026-01-05', '2026-03-06'), isOldDate('2026-01-05', '2026-03-07')]).toEqual([false, true]);
+    expect(decide(reading(), '2026-03-06').action).toBe('save');
+    expect(decide(reading(), '2026-03-07')).toEqual({ action: 'ask', expense: lunch, doubt: undefined, oldDate: true });
+    expect(decide(reading({ doubt: 'cut_off' }), '2026-03-07')).toMatchObject({ doubt: 'cut_off', oldDate: true });
   });
   it.each([
     ['not_receipt', reading({}, { isReceipt: false })],
@@ -127,7 +135,13 @@ describe('messages', () => {
     expect(savedCard(saved, 400, '2026-01-05')).not.toContain('Date:');
     expect(savedCard(saved, 400, '2026-01-06')).toContain('Date: 5 Jan 2026');
   });
-  it('says what is in doubt', () => expect(askCard(lunch, 'handwritten', 'Sam')).toContain('handwritten tip or amount'));
+  it('says what is in doubt', () => expect(askCard(lunch, 'Sam', 'handwritten')).toContain('handwritten tip or amount'));
+  it('asks about an old date without doubting the amount', () => {
+    const card = askCard(lunch, 'Sam', undefined, true);
+    expect(card).toContain('The date looks old: 5 Jan 2026. Is it right?');
+    expect(card).not.toContain('Not sure about the amount');
+    expect(askCard(lunch, 'Sam', 'handwritten')).not.toContain('looks old');
+  });
   it('names who owes whom', () => {
     expect(balanceLine(400)).toBe('Overall balance: Sam owes Alex SGD 4.00.');
     expect(balanceLine(-400)).toBe('Overall balance: Alex owes Sam SGD 4.00.');

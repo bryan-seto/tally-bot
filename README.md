@@ -10,6 +10,7 @@ This repo is a public showcase: the product thinking, a demo to try, and a small
 
 ## What's new
 
+- **26 December 2026:** Bills that repeat every month can now be added once, in the chat, and the bot records them on the day you choose. It also asks before saving a receipt with an old date, which is usually a misread year, and stays quiet when a message is just chat that happens to have a number in it.
 - **26 December 2026:** If one AI model is down or out of quota, the bot now moves to the next one, so receipts still get read. It also tests its AI models every month and suggests newer ones, but a person decides whether to switch.
 - **26 December 2026:** Typing several expenses in one message now works the way people write lists. Dates such as `12/12` stay in the description, bullet points are fine, and if one line is unclear the bot says which one.
 - **26 December 2026:** The bot now asks before saving a receipt that may already be saved, such as when both people send a photo of the same one.
@@ -28,6 +29,8 @@ So I built a bot for the chat we already use. Most expenses take one message: ty
 | `12.50 lunch` | Saves it, splits it and shows the new balance |
 | A clear receipt photo | Saves it and offers **Undo** |
 | A receipt with an uncertain total | Says what it isn't sure about, and waits for **Confirm** |
+| A receipt dated more than 60 days ago | Asks if the date is right |
+| A monthly bill, added once | Records it on its day every month |
 | An unreadable receipt | Saves nothing, and says what to do next |
 | The same photo twice | Recognises it and adds nothing |
 | A receipt that matches a saved expense | Shows the earlier one and asks if it's the same |

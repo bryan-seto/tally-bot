@@ -29,14 +29,21 @@ export type Refusal = 'not_receipt' | 'several_receipts' | 'foreign' | 'incomple
 
 export type Decision =
   | { action: 'save'; expense: ReceiptExpense }
-  | { action: 'ask'; expense: ReceiptExpense; doubt: Doubt }
+  | { action: 'ask'; expense: ReceiptExpense; doubt?: Doubt; oldDate: boolean }
   | { action: 'refuse'; reason: Refusal };
 
+const OLD_AFTER_DAYS = 60;
+
+/** An old date is usually a misread year, so the person is asked before it is saved. Dates are YYYY-MM-DD. */
+export function isOldDate(date: string, today: string): boolean {
+  return (Date.parse(today) - Date.parse(date)) / 86_400_000 > OLD_AFTER_DAYS;
+}
+
 /**
- * Save only what is clear, ask when the total is in doubt, refuse the rest.
+ * Save only what is clear, ask when the total or date is in doubt, refuse the rest.
  * A wrong expense that saves itself is worse than one extra tap.
  */
-export function decide(reading: ReceiptReading): Decision {
+export function decide(reading: ReceiptReading, today: string): Decision {
   if (!reading.isReceipt) return { action: 'refuse', reason: 'not_receipt' };
   if (reading.purchases.length > 1) return { action: 'refuse', reason: 'several_receipts' };
   const purchase = reading.purchases[0];
@@ -48,7 +55,7 @@ export function decide(reading: ReceiptReading): Decision {
     return { action: 'refuse', reason: 'missing_details' };
   }
   const expense = { description, amountCents, date, category };
-  return purchase.isPrintedFinalTotal && !purchase.doubt
-    ? { action: 'save', expense }
-    : { action: 'ask', expense, doubt: purchase.doubt ?? 'unclear' };
+  const doubt = purchase.doubt ?? (purchase.isPrintedFinalTotal ? undefined : 'unclear');
+  const oldDate = isOldDate(date, today);
+  return doubt || oldDate ? { action: 'ask', expense, doubt, oldDate } : { action: 'save', expense };
 }

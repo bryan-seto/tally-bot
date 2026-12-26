@@ -2,7 +2,7 @@
 
 ## 1. Receipts: save, ask or refuse
 
-**Choice:** a receipt saves itself only when its final total is printed, labelled and readable. If the total is in doubt, the bot asks. If key details are missing, it refuses.
+**Choice:** a receipt saves itself only when its final total is printed, labelled and readable, and its date is recent. If the total or date is in doubt, the bot asks. If key details are missing, it refuses.
 
 | Option | Why not |
 |---|---|
@@ -15,6 +15,10 @@
 ## 2. Explain the doubt
 
 The first review card only said to check the receipt. That left the person to find the problem. The card now names it: no printed total, a covered total, several possible totals, or handwriting. It also says what to do if the amount is wrong.
+
+Dates get the same treatment. A receipt dated more than 60 days ago is more likely a misread year than a real old receipt, so the bot shows the date and asks.
+
+**Trade-off:** a genuinely old receipt needs one extra tap.
 
 ## 3. The same photo never counts twice
 
@@ -53,13 +57,28 @@ Models also get replaced often. Every month the bot tests its models on made-up 
 
 **Trade-off:** more than one AI company may see a receipt.
 
-## 7. What testing changed
+## 7. Monthly bills record themselves
+
+A bill that is the same every month is easy to forget, so it is added once and recorded on its day.
+
+| Option | Why not |
+|---|---|
+| Send a reminder | Someone still has to type it in |
+| Skip a bill if the bot was down that day | The balance is wrong, and nobody is told |
+| **Record it on its day, or late with the right date** | Chosen: a short outage doesn't lose a bill |
+
+Either person can cancel a bill, and the bot warns once if one can't be recorded.
+
+**Trade-off:** it suits fixed amounts. A bill that changes each month still has to be typed in.
+
+## 8. What testing changed
 
 | Seen in testing | Change |
 |---|---|
 | Receipt replies looked different from typed ones | Both now use the same card |
 | No sign that the bot was working on a photo | A "Reading your receipt" message, which turns into the result |
 | Expenses named after an item bought | Named after the shop instead |
+| Normal chat with a number in it got an error reply | The bot stays quiet when a message is clearly chat |
 | A handwritten total could be missed | Any handwritten amount now means asking first |
 
 ## Known gaps

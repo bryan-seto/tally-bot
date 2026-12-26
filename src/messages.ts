@@ -58,11 +58,14 @@ export function savedCard(expense: Expense, balanceCents: number, todayDate = to
   ].join('\n');
 }
 
+const oldDateLine = (date: string): string => `❓ The date looks old: ${day(date)}. Is it right?`;
+
 /** Says exactly what is in doubt, so the person knows what to check. */
-export function askCard(expense: ReceiptExpense, doubt: Doubt, paidBy: string): string {
+export function askCard(expense: ReceiptExpense, paidBy: string, doubt?: Doubt, oldDate = false): string {
   return [
     '🤔 Please check this receipt. Nothing saved yet.',
-    `❓ Not sure about the amount: ${DOUBTS[doubt]}`,
+    ...(doubt ? [`❓ Not sure about the amount: ${DOUBTS[doubt]}`] : []),
+    ...(oldDate ? [oldDateLine(expense.date)] : []),
     '',
     expense.description,
     `Amount: ${money(expense.amountCents)}`,
@@ -70,16 +73,17 @@ export function askCard(expense: ReceiptExpense, doubt: Doubt, paidBy: string): 
     `Paid by: ${paidBy}`,
     '',
     'If it matches the receipt, tap Confirm.',
-    'If not, tap Cancel and type it in, e.g. 12.50 lunch.',
+    `If not, tap Cancel and type it in, e.g. 12.50 lunch.${oldDate ? " It will be saved with today's date." : ''}`,
   ].join('\n');
 }
 
 /** Shows the earlier expense, so the person can compare the two before choosing. */
-export function duplicateCard(match: Expense, doubt?: Doubt): string {
+export function duplicateCard(match: Expense, doubt?: Doubt, oldDate = false): string {
   return [
     '🤔 This may already be saved. Nothing added yet.',
     `/${match.id} ${match.description}, ${money(match.amountCents)}, ${day(match.date)}, paid by ${match.paidBy}`,
     ...(doubt ? [`❓ Also not sure about the amount: ${DOUBTS[doubt]}`] : []),
+    ...(oldDate ? [oldDateLine(match.date)] : []),
     'Is this the same one?',
   ].join('\n');
 }

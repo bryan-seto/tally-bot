@@ -167,10 +167,12 @@ ${TYPE_IT}`
       balanceLine(balanceCents)
     ].join("\n");
   }
-  function askCard(expense, doubt, paidBy) {
+  var oldDateLine = (date) => `\u2753 The date looks old: ${day(date)}. Is it right?`;
+  function askCard(expense, paidBy, doubt, oldDate = false) {
     return [
       "\u{1F914} Please check this receipt. Nothing saved yet.",
-      `\u2753 Not sure about the amount: ${DOUBTS[doubt]}`,
+      ...doubt ? [`\u2753 Not sure about the amount: ${DOUBTS[doubt]}`] : [],
+      ...oldDate ? [oldDateLine(expense.date)] : [],
       "",
       expense.description,
       `Amount: ${money(expense.amountCents)}`,
@@ -178,14 +180,15 @@ ${TYPE_IT}`
       `Paid by: ${paidBy}`,
       "",
       "If it matches the receipt, tap Confirm.",
-      "If not, tap Cancel and type it in, e.g. 12.50 lunch."
+      `If not, tap Cancel and type it in, e.g. 12.50 lunch.${oldDate ? " It will be saved with today's date." : ""}`
     ].join("\n");
   }
-  function duplicateCard(match, doubt) {
+  function duplicateCard(match, doubt, oldDate = false) {
     return [
       "\u{1F914} This may already be saved. Nothing added yet.",
       `/${match.id} ${match.description}, ${money(match.amountCents)}, ${day(match.date)}, paid by ${match.paidBy}`,
       ...doubt ? [`\u2753 Also not sure about the amount: ${DOUBTS[doubt]}`] : [],
+      ...oldDate ? [oldDateLine(match.date)] : [],
       "Is this the same one?"
     ].join("\n");
   }
@@ -237,7 +240,11 @@ ${TYPE_IT}`
   }
 
   // src/receipt.ts
-  function decide(reading) {
+  var OLD_AFTER_DAYS = 60;
+  function isOldDate(date, today2) {
+    return (Date.parse(today2) - Date.parse(date)) / 864e5 > OLD_AFTER_DAYS;
+  }
+  function decide(reading, today2) {
     if (!reading.isReceipt) return { action: "refuse", reason: "not_receipt" };
     if (reading.purchases.length > 1) return { action: "refuse", reason: "several_receipts" };
     const purchase2 = reading.purchases[0];
@@ -248,7 +255,9 @@ ${TYPE_IT}`
       return { action: "refuse", reason: "missing_details" };
     }
     const expense = { description, amountCents, date, category };
-    return purchase2.isPrintedFinalTotal && !purchase2.doubt ? { action: "save", expense } : { action: "ask", expense, doubt: purchase2.doubt ?? "unclear" };
+    const doubt = purchase2.doubt ?? (purchase2.isPrintedFinalTotal ? void 0 : "unclear");
+    const oldDate = isOldDate(date, today2);
+    return doubt || oldDate ? { action: "ask", expense, doubt, oldDate } : { action: "save", expense };
   }
 
   // demo/app.ts
@@ -272,7 +281,7 @@ ${TYPE_IT}`
     },
     {
       id: "older",
-      label: "Receipt from another day",
+      label: "Receipt with an old date",
       picture: "HARBOUR BOOKS\n05/01/26\n\nPaperback     29.50\n-------------------\nTOTAL     SGD 29.50",
       reading: receipt({ ...purchase, description: "Harbour Books", category: "Shopping", amountCents: 2950, date: "2026-01-05" })
     },
@@ -333,10 +342,10 @@ ${TYPE_IT}`
     const reply = bubble();
     show(reply, READING);
     setTimeout(() => {
-      const decision = decide(sample.reading);
+      const decision = decide(sample.reading, today());
       if (decision.action === "refuse") return show(reply, refusal(decision.reason));
       const { expense } = decision;
-      const doubt = decision.action === "ask" ? decision.doubt : void 0;
+      const { doubt, oldDate } = decision.action === "ask" ? decision : { doubt: void 0, oldDate: false };
       const save = () => {
         const result = ledger.addPhoto(sample.id, expense, person2);
         if (result.status === "saved") showSaved(reply, result.expense);
@@ -345,7 +354,7 @@ ${TYPE_IT}`
       const askIfSame = (seenId) => {
         const match = ledger.photo(sample.id) ? null : ledger.findMatch(expense);
         if (!match || match.id === seenId) return false;
-        show(reply, duplicateCard(match, doubt), [
+        show(reply, duplicateCard(match, doubt, oldDate), [
           { label: "Same, skip", run: () => show(reply, ledger.linkPhoto(sample.id, match.id) ? skipped(match.id) : CANCELLED) },
           { label: "Different, save", run: () => {
             if (!askIfSame(match.id)) save();
@@ -354,8 +363,8 @@ ${TYPE_IT}`
         return true;
       };
       if (askIfSame()) return;
-      if (!doubt || ledger.photo(sample.id)) save();
-      else show(reply, askCard(expense, doubt, person2), [
+      if (decision.action === "save" || ledger.photo(sample.id)) save();
+      else show(reply, askCard(expense, person2, doubt, oldDate), [
         { label: "\u2705 Confirm", run: () => {
           if (!askIfSame()) save();
         } },
