@@ -4,7 +4,6 @@ import type { Doubt, ReceiptExpense, Refusal } from './receipt';
 export const READING = '👀 Reading your receipt...';
 export const TYPED_HELP = '🤔 I need an amount and what it was for, e.g. 12.50 lunch. Nothing saved.';
 export const CANCELLED = '❌ Cancelled. Nothing saved.';
-export const UNDONE = '❌ Expense cancelled.';
 export const UNDONE_BEFORE =
   "This receipt was saved before and then undone, so it won't be saved again.\nTo add it, type it in, e.g. 12.50 lunch.";
 
@@ -42,21 +41,30 @@ export function balanceLine(cents: number): string {
   return cents > 0 ? `Overall balance: Sam owes Alex ${money(cents)}.` : `Overall balance: Alex owes Sam ${money(-cents)}.`;
 }
 
+/** Whose cost it is, Alex first: "50/50", or "100% Sam" when one person bears all of it. */
+export function splitLabel(alexPercent: number): string {
+  if (alexPercent === 0) return '100% Sam';
+  if (alexPercent === 100) return '100% Alex';
+  return `${alexPercent}/${100 - alexPercent}`;
+}
+
 /** Typed expenses and receipts share this card. The date appears only when it is not today. */
 export function savedCard(expense: Expense, balanceCents: number, todayDate = today()): string {
   const owed = expense.paidBy === 'Alex' ? expense.samShareCents : expense.alexShareCents;
   const other = expense.paidBy === 'Alex' ? 'Sam' : 'Alex';
   return [
-    `✅ Saved /${expense.id}: ${expense.description}`,
-    `Amount: ${money(expense.amountCents)}`,
-    ...(expense.date === todayDate ? [] : [`Date: ${day(expense.date)}`]),
-    `Paid by: ${expense.paidBy}`,
-    `Split (Alex/Sam): ${expense.alexPercent}% / ${100 - expense.alexPercent}%`,
-    `Shares: Alex ${money(expense.alexShareCents)}; Sam ${money(expense.samShareCents)}`,
-    owed > 0 ? `This expense: ${other} owes ${expense.paidBy} ${money(owed)}.` : 'This expense: no one owes the other.',
-    balanceLine(balanceCents),
+    `✅ ${expense.description} · ${money(expense.amountCents)}`,
+    ...(expense.date === todayDate ? [] : [`📅 ${day(expense.date)}`]),
+    `💳 ${expense.paidBy} paid`,
+    `⚖️ ${splitLabel(expense.alexPercent)} → ${owed > 0 ? `${other} owes ${money(owed)}` : 'nothing owed'}`,
+    '',
+    `💰 ${balanceLine(balanceCents)}`,
+    `/${expense.id}`,
   ].join('\n');
 }
+
+export const undoneCard = (description: string, balanceCents: number): string =>
+  `❌ Cancelled: ${description}\nNothing recorded\n\n💰 ${balanceLine(balanceCents)}`;
 
 const oldDateLine = (date: string): string => `❓ The date looks old: ${day(date)}. Is it right?`;
 

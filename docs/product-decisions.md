@@ -83,6 +83,7 @@ Either person can cancel a bill, and the bot warns once if one can't be recorded
 
 ## Known gaps
 
+- Only the message you tap is updated. An older message about the same expense can still show the previous split.
 - The duplicate question is only for photos. Typing an expense that is already saved adds it again.
 - Receipts in other currencies are refused. You type the SGD amount instead.
 - Receipts are sent one photo at a time. Albums are refused.

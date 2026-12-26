@@ -1,5 +1,5 @@
 import { Ledger, type Expense, type Person } from '../src/ledger';
-import { alreadySaved, askCard, balanceLine, CANCELLED, duplicateCard, READING, refusal, savedCard, skipped, today, TYPED_HELP, UNDONE, UNDONE_BEFORE } from '../src/messages';
+import { alreadySaved, askCard, balanceLine, CANCELLED, duplicateCard, READING, refusal, savedCard, skipped, splitLabel, today, TYPED_HELP, UNDONE_BEFORE, undoneCard } from '../src/messages';
 import { parseExpenses } from '../src/parser';
 import { decide, type ReceiptReading } from '../src/receipt';
 
@@ -30,9 +30,9 @@ const samples: Sample[] = [
     reading: receipt({ ...purchase, description: 'Green Grocer', amountCents: null, date: '' }, false) },
 ];
 
-function show(node: HTMLElement, text: string, actions: Action[] = []): void {
+function show(node: HTMLElement, text: string, ...rows: Action[][]): void {
   node.textContent = text;
-  if (actions.length) {
+  for (const actions of rows) {
     const row = document.createElement('div');
     row.className = 'actions';
     for (const action of actions) {
@@ -56,7 +56,15 @@ function bubble(mine = false): HTMLElement {
 }
 
 function showSaved(node: HTMLElement, expense: Expense): void {
-  show(node, savedCard(expense, ledger.balanceCents()), [{ label: '↩️ Undo', run: () => { ledger.undo(expense.id); show(node, UNDONE); } }]);
+  const change = (wanted: Parameters<Ledger['change']>[1]) => (): void => {
+    const changed = ledger.change(expense.id, wanted);
+    if (changed) showSaved(node, changed);
+  };
+  const other: Person = expense.paidBy === 'Alex' ? 'Sam' : 'Alex';
+  show(node, savedCard(expense, ledger.balanceCents()),
+    [50, 100, 0].map(percent => ({ label: `${percent === expense.alexPercent ? '✓ ' : ''}${splitLabel(percent)}`, run: change({ alexPercent: percent }) })),
+    [{ label: `💳 ${other} paid`, run: change({ paidBy: other }) },
+      { label: '↩️ Undo', run: () => { ledger.undo(expense.id); show(node, undoneCard(expense.description, ledger.balanceCents())); } }]);
 }
 
 function sendText(text: string, person: Person): void {

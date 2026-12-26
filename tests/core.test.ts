@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Ledger, split } from '../src/ledger';
-import { askCard, balanceLine, duplicateCard, savedCard, today } from '../src/messages';
+import { askCard, balanceLine, duplicateCard, savedCard, splitLabel, today, undoneCard } from '../src/messages';
 import { inferCategory, parseCents, parseExpense, parseExpenses } from '../src/parser';
 import { decide as decideOn, isOldDate, type ReceiptReading } from '../src/receipt';
 
@@ -84,6 +84,18 @@ describe('ledger', () => {
     expect(ledger.undo(second.id)).toBe(false);
     expect(ledger.balanceCents()).toBe(5000);
   });
+  it('changes the split or who paid, and a double tap changes nothing more', () => {
+    const ledger = new Ledger();
+    const { id } = ledger.add({ ...lunch, amountCents: 1000 }, 'Alex');
+    expect(ledger.change(id, { alexPercent: 0 })).toMatchObject({ paidBy: 'Alex', alexShareCents: 0, samShareCents: 1000 });
+    ledger.change(id, { alexPercent: 0 });
+    expect(ledger.balanceCents()).toBe(1000);
+    expect(ledger.change(id, { paidBy: 'Sam' })).toMatchObject({ paidBy: 'Sam', alexPercent: 0 });
+    expect(ledger.balanceCents()).toBe(0);
+    ledger.undo(id);
+    expect(ledger.change(id, { alexPercent: 50 })).toBeNull();
+    expect(ledger.balanceCents()).toBe(0);
+  });
   it('saves a photo once, even after Undo', () => {
     const ledger = new Ledger();
     const first = ledger.addPhoto('photo-1', lunch, 'Alex');
@@ -132,8 +144,15 @@ describe('possible duplicates', () => {
 describe('messages', () => {
   it('shows the date only when it is not today', () => {
     const saved = new Ledger().add(lunch, 'Alex');
-    expect(savedCard(saved, 400, '2026-01-05')).not.toContain('Date:');
-    expect(savedCard(saved, 400, '2026-01-06')).toContain('Date: 5 Jan 2026');
+    expect(savedCard(saved, 400, '2026-01-05')).not.toContain('📅');
+    expect(savedCard(saved, 400, '2026-01-06')).toContain('📅 5 Jan 2026');
+  });
+  it('fits the payer, split, debt and total in one short message', () => {
+    const saved = new Ledger().add({ ...lunch, amountCents: 1000 }, 'Alex');
+    expect(savedCard(saved, 500, lunch.date)).toBe(
+      '✅ Corner Cafe · SGD 10.00\n💳 Alex paid\n⚖️ 50/50 → Sam owes SGD 5.00\n\n💰 Overall balance: Sam owes Alex SGD 5.00.\n/1');
+    expect([splitLabel(0), splitLabel(50), splitLabel(100)]).toEqual(['100% Sam', '50/50', '100% Alex']);
+    expect(undoneCard('Corner Cafe', 0)).toContain('Nothing recorded');
   });
   it('says what is in doubt', () => expect(askCard(lunch, 'Sam', 'handwritten')).toContain('handwritten tip or amount'));
   it('asks about an old date without doubting the amount', () => {

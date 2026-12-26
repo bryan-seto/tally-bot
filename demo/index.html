@@ -27,6 +27,7 @@
   .msg { max-width:min(88%, 430px); padding:10px 13px; border-radius:12px; background:var(--panel); white-space:pre-wrap; overflow-wrap:anywhere; align-self:flex-start; }
   .me { align-self:flex-end; background:var(--me); }
   .actions { display:flex; gap:8px; margin-top:10px; }
+  .actions + .actions { margin-top:8px; }
   .actions button { flex:1; padding:7px 10px; }
   .receipt { white-space:pre; font:13px/1.4 ui-monospace,Menlo,monospace; background:#fffdf6; color:#222; padding:12px; border-radius:4px; overflow-x:auto; }
   form { display:flex; gap:8px; padding:12px; background:var(--panel); border-top:1px solid var(--line); }
@@ -105,6 +106,15 @@
       this.photos.set(photoId, id);
       return true;
     }
+    /** Changes the split or who paid. Each call names the wanted result, so a double tap changes nothing more. */
+    change(id, { paidBy, alexPercent }) {
+      const expense = this.expenses.get(id);
+      if (!expense) return null;
+      const percent = alexPercent ?? expense.alexPercent;
+      const changed = { ...expense, paidBy: paidBy ?? expense.paidBy, alexPercent: percent, ...split(expense.amountCents, percent) };
+      this.expenses.set(id, changed);
+      return changed;
+    }
     undo(id) {
       return this.expenses.delete(id);
     }
@@ -122,7 +132,6 @@
   var READING = "\u{1F440} Reading your receipt...";
   var TYPED_HELP = "\u{1F914} I need an amount and what it was for, e.g. 12.50 lunch. Nothing saved.";
   var CANCELLED = "\u274C Cancelled. Nothing saved.";
-  var UNDONE = "\u274C Expense cancelled.";
   var UNDONE_BEFORE = "This receipt was saved before and then undone, so it won't be saved again.\nTo add it, type it in, e.g. 12.50 lunch.";
   var TYPE_IT = "Send a clearer photo, or type it in, e.g. 12.50 lunch.";
   var DOUBTS = {
@@ -153,20 +162,28 @@ ${TYPE_IT}`
     if (cents === 0) return "Overall balance: all even.";
     return cents > 0 ? `Overall balance: Sam owes Alex ${money(cents)}.` : `Overall balance: Alex owes Sam ${money(-cents)}.`;
   }
+  function splitLabel(alexPercent) {
+    if (alexPercent === 0) return "100% Sam";
+    if (alexPercent === 100) return "100% Alex";
+    return `${alexPercent}/${100 - alexPercent}`;
+  }
   function savedCard(expense, balanceCents, todayDate = today()) {
     const owed = expense.paidBy === "Alex" ? expense.samShareCents : expense.alexShareCents;
     const other = expense.paidBy === "Alex" ? "Sam" : "Alex";
     return [
-      `\u2705 Saved /${expense.id}: ${expense.description}`,
-      `Amount: ${money(expense.amountCents)}`,
-      ...expense.date === todayDate ? [] : [`Date: ${day(expense.date)}`],
-      `Paid by: ${expense.paidBy}`,
-      `Split (Alex/Sam): ${expense.alexPercent}% / ${100 - expense.alexPercent}%`,
-      `Shares: Alex ${money(expense.alexShareCents)}; Sam ${money(expense.samShareCents)}`,
-      owed > 0 ? `This expense: ${other} owes ${expense.paidBy} ${money(owed)}.` : "This expense: no one owes the other.",
-      balanceLine(balanceCents)
+      `\u2705 ${expense.description} \xB7 ${money(expense.amountCents)}`,
+      ...expense.date === todayDate ? [] : [`\u{1F4C5} ${day(expense.date)}`],
+      `\u{1F4B3} ${expense.paidBy} paid`,
+      `\u2696\uFE0F ${splitLabel(expense.alexPercent)} \u2192 ${owed > 0 ? `${other} owes ${money(owed)}` : "nothing owed"}`,
+      "",
+      `\u{1F4B0} ${balanceLine(balanceCents)}`,
+      `/${expense.id}`
     ].join("\n");
   }
+  var undoneCard = (description, balanceCents) => `\u274C Cancelled: ${description}
+Nothing recorded
+
+\u{1F4B0} ${balanceLine(balanceCents)}`;
   var oldDateLine = (date) => `\u2753 The date looks old: ${day(date)}. Is it right?`;
   function askCard(expense, paidBy, doubt, oldDate = false) {
     return [
@@ -298,9 +315,9 @@ ${TYPE_IT}`
       reading: receipt({ ...purchase, description: "Green Grocer", amountCents: null, date: "" }, false)
     }
   ];
-  function show(node, text, actions = []) {
+  function show(node, text, ...rows) {
     node.textContent = text;
-    if (actions.length) {
+    for (const actions of rows) {
       const row = document.createElement("div");
       row.className = "actions";
       for (const action of actions) {
@@ -322,10 +339,23 @@ ${TYPE_IT}`
     return node;
   }
   function showSaved(node, expense) {
-    show(node, savedCard(expense, ledger.balanceCents()), [{ label: "\u21A9\uFE0F Undo", run: () => {
-      ledger.undo(expense.id);
-      show(node, UNDONE);
-    } }]);
+    const change = (wanted) => () => {
+      const changed = ledger.change(expense.id, wanted);
+      if (changed) showSaved(node, changed);
+    };
+    const other = expense.paidBy === "Alex" ? "Sam" : "Alex";
+    show(
+      node,
+      savedCard(expense, ledger.balanceCents()),
+      [50, 100, 0].map((percent) => ({ label: `${percent === expense.alexPercent ? "\u2713 " : ""}${splitLabel(percent)}`, run: change({ alexPercent: percent }) })),
+      [
+        { label: `\u{1F4B3} ${other} paid`, run: change({ paidBy: other }) },
+        { label: "\u21A9\uFE0F Undo", run: () => {
+          ledger.undo(expense.id);
+          show(node, undoneCard(expense.description, ledger.balanceCents()));
+        } }
+      ]
+    );
   }
   function sendText(text, person2) {
     show(bubble(true), text);

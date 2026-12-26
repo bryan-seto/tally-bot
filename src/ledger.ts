@@ -66,6 +66,16 @@ export class Ledger {
     return true;
   }
 
+  /** Changes the split or who paid. Each call names the wanted result, so a double tap changes nothing more. */
+  change(id: number, { paidBy, alexPercent }: { paidBy?: Person; alexPercent?: number }): Expense | null {
+    const expense = this.expenses.get(id);
+    if (!expense) return null;
+    const percent = alexPercent ?? expense.alexPercent;
+    const changed = { ...expense, paidBy: paidBy ?? expense.paidBy, alexPercent: percent, ...split(expense.amountCents, percent) };
+    this.expenses.set(id, changed);
+    return changed;
+  }
+
   undo(id: number): boolean {
     return this.expenses.delete(id);
   }

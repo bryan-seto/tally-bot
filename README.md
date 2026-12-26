@@ -10,6 +10,7 @@ This repo is a public showcase: the product thinking, a demo to try, and a small
 
 ## What's new
 
+- **26 December 2026:** Each saved expense now has buttons to change the split or who paid, and a tap updates the same message. The message is shorter and includes the new total, so the bot no longer sends a second one with the balance.
 - **26 December 2026:** Bills that repeat every month can now be added once, in the chat, and the bot records them on the day you choose. It also asks before saving a receipt with an old date, which is usually a misread year, and stays quiet when a message is just chat that happens to have a number in it.
 - **26 December 2026:** If one AI model is down or out of quota, the bot now moves to the next one, so receipts still get read. It also tests its AI models every month and suggests newer ones, but a person decides whether to switch.
 - **26 December 2026:** Typing several expenses in one message now works the way people write lists. Dates such as `12/12` stay in the description, bullet points are fine, and if one line is unclear the bot says which one.
@@ -27,6 +28,7 @@ So I built a bot for the chat we already use. Most expenses take one message: ty
 | You send | The bot does |
 |---|---|
 | `12.50 lunch` | Saves it, splits it and shows the new balance |
+| A tap on a split or payer button | Updates that expense and the balance in the same message |
 | A clear receipt photo | Saves it and offers **Undo** |
 | A receipt with an uncertain total | Says what it isn't sure about, and waits for **Confirm** |
 | A receipt dated more than 60 days ago | Asks if the date is right |
@@ -61,7 +63,7 @@ npm test
 |---|---|
 | [`src/parser.ts`](src/parser.ts) | Reads typed expenses, and refuses unclear ones instead of guessing |
 | [`src/receipt.ts`](src/receipt.ts) | Decides whether to save, ask or refuse |
-| [`src/ledger.ts`](src/ledger.ts) | Splits to the exact cent, tracks the balance, handles Undo and repeat photos, and finds possible duplicates |
+| [`src/ledger.ts`](src/ledger.ts) | Splits to the exact cent, tracks the balance, handles changes, Undo and repeat photos, and finds possible duplicates |
 | [`src/messages.ts`](src/messages.ts) | Every message the bot sends |
 
 The live bot uses TypeScript, Telegram, PostgreSQL and several AI models that back each other up. Its hosting, database and AI connection aren't included here.
