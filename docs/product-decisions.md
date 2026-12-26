@@ -39,7 +39,21 @@ Two people can each send a photo of the same receipt, or one can type it and the
 
 Auto-save first went live switched off, to check that nothing else had changed. It was then switched on and tested with made-up receipts: save, resend, undo. Each test was removed afterwards.
 
-## 6. What testing changed
+## 6. Don't depend on one AI
+
+If one AI model fails, the bot tries the next. If a model answers "I'm not sure", the bot asks the person instead.
+
+| Option | Why not |
+|---|---|
+| One model only | When it is down or out of quota, nothing works |
+| Keep asking models until one sounds sure | A confident wrong answer would then save itself |
+| **Next model on failure, a person on doubt** | Chosen: it keeps working without hiding uncertainty |
+
+Models also get replaced often. Every month the bot tests its models on made-up receipts, including two that should never save without asking. It suggests a newer model only if every answer is right, and never switches by itself.
+
+**Trade-off:** more than one AI company may see a receipt.
+
+## 7. What testing changed
 
 | Seen in testing | Change |
 |---|---|
