@@ -1,0 +1,69 @@
+import type { ReceiptExpense } from './receipt';
+
+export type Person = 'Alex' | 'Sam';
+
+export interface Expense extends ReceiptExpense {
+  id: number;
+  paidBy: Person;
+  alexPercent: number;
+  alexShareCents: number;
+  samShareCents: number;
+}
+
+export type PhotoResult =
+  | { status: 'saved' | 'already_saved'; expense: Expense }
+  | { status: 'undone_before' };
+
+/** Shares are whole cents and always add up to the exact total. Sam takes the remainder. */
+export function split(amountCents: number, alexPercent: number): { alexShareCents: number; samShareCents: number } {
+  if (!Number.isSafeInteger(amountCents) || amountCents <= 0) throw new Error('Amount must be a positive number of cents.');
+  if (!Number.isInteger(alexPercent) || alexPercent < 0 || alexPercent > 100) throw new Error('Percent must be a whole number from 0 to 100.');
+  const alexShareCents = Math.floor((amountCents * alexPercent + 50) / 100);
+  return { alexShareCents, samShareCents: amountCents - alexShareCents };
+}
+
+/** In-memory ledger. The real bot keeps the same facts in PostgreSQL. */
+export class Ledger {
+  private expenses = new Map<number, Expense>();
+  /** Which expense each photo became. Entries outlive Undo, so a resent photo cannot come back. */
+  private photos = new Map<string, number>();
+  private nextId = 1;
+
+  constructor(private defaultAlexPercent = 50) {}
+
+  add(expense: ReceiptExpense, paidBy: Person, alexPercent = this.defaultAlexPercent): Expense {
+    const saved = { ...expense, id: this.nextId, paidBy, alexPercent, ...split(expense.amountCents, alexPercent) };
+    this.nextId += 1;
+    this.expenses.set(saved.id, saved);
+    return saved;
+  }
+
+  /** Saves a receipt photo at most once, however many times it is sent. */
+  addPhoto(photoId: string, expense: ReceiptExpense, paidBy: Person): PhotoResult {
+    const earlier = this.photo(photoId);
+    if (earlier) return earlier;
+    const saved = this.add(expense, paidBy);
+    this.photos.set(photoId, saved.id);
+    return { status: 'saved', expense: saved };
+  }
+
+  photo(photoId: string): PhotoResult | null {
+    const id = this.photos.get(photoId);
+    if (id === undefined) return null;
+    const expense = this.expenses.get(id);
+    return expense ? { status: 'already_saved', expense } : { status: 'undone_before' };
+  }
+
+  undo(id: number): boolean {
+    return this.expenses.delete(id);
+  }
+
+  /** Positive: Sam owes Alex. Negative: Alex owes Sam. */
+  balanceCents(): number {
+    let balance = 0;
+    for (const expense of this.expenses.values()) {
+      balance += expense.paidBy === 'Alex' ? expense.samShareCents : -expense.alexShareCents;
+    }
+    return balance;
+  }
+}

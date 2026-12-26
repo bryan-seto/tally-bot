@@ -1,0 +1,78 @@
+import type { Expense } from './ledger';
+import type { Doubt, ReceiptExpense, Refusal } from './receipt';
+
+export const READING = '👀 Reading your receipt...';
+export const TYPED_HELP = '🤔 I need an amount and what it was for, e.g. 12.50 lunch. Nothing saved.';
+export const CANCELLED = '❌ Cancelled. Nothing saved.';
+export const UNDONE = '❌ Expense cancelled.';
+export const UNDONE_BEFORE =
+  "This receipt was saved before and then undone, so it won't be saved again.\nTo add it, type it in, e.g. 12.50 lunch.";
+
+const TYPE_IT = 'Send a clearer photo, or type it in, e.g. 12.50 lunch.';
+
+const DOUBTS: Record<Doubt, string> = {
+  no_total_label: "I can't see a printed final total, so this may be a subtotal.",
+  cut_off: 'the total is cut off or covered.',
+  several_totals: 'more than one amount could be the final total.',
+  handwritten: "there's a handwritten tip or amount.",
+  unclear: "I can't tell for sure that it's the final total.",
+};
+
+const REFUSALS: Record<Refusal, string> = {
+  not_receipt: `❌ This doesn't look like a receipt. Nothing saved.\n${TYPE_IT}`,
+  several_receipts: '❌ I can see more than one receipt. Nothing saved.\nSend one photo for each receipt.',
+  foreign: "❌ This receipt isn't in SGD. Nothing saved.\nType in the SGD amount you were charged, e.g. 12.50 lunch.",
+  incomplete: `❌ Part of this receipt is cut off or blurry. Nothing saved.\n${TYPE_IT}`,
+  missing_details: `❌ I couldn't read the amount, currency, date or shop. Nothing saved.\n${TYPE_IT}`,
+};
+
+export const money = (cents: number): string => `SGD ${(cents / 100).toFixed(2)}`;
+
+export function today(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+
+function day(date: string): string {
+  return new Intl.DateTimeFormat('en-SG', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })
+    .format(new Date(`${date}T00:00:00Z`));
+}
+
+export function balanceLine(cents: number): string {
+  if (cents === 0) return 'Overall balance: all even.';
+  return cents > 0 ? `Overall balance: Sam owes Alex ${money(cents)}.` : `Overall balance: Alex owes Sam ${money(-cents)}.`;
+}
+
+/** Typed expenses and receipts share this card. The date appears only when it is not today. */
+export function savedCard(expense: Expense, balanceCents: number, todayDate = today()): string {
+  const owed = expense.paidBy === 'Alex' ? expense.samShareCents : expense.alexShareCents;
+  const other = expense.paidBy === 'Alex' ? 'Sam' : 'Alex';
+  return [
+    `✅ Saved /${expense.id}: ${expense.description}`,
+    `Amount: ${money(expense.amountCents)}`,
+    ...(expense.date === todayDate ? [] : [`Date: ${day(expense.date)}`]),
+    `Paid by: ${expense.paidBy}`,
+    `Split (Alex/Sam): ${expense.alexPercent}% / ${100 - expense.alexPercent}%`,
+    `Shares: Alex ${money(expense.alexShareCents)}; Sam ${money(expense.samShareCents)}`,
+    owed > 0 ? `This expense: ${other} owes ${expense.paidBy} ${money(owed)}.` : 'This expense: no one owes the other.',
+    balanceLine(balanceCents),
+  ].join('\n');
+}
+
+/** Says exactly what is in doubt, so the person knows what to check. */
+export function askCard(expense: ReceiptExpense, doubt: Doubt, paidBy: string): string {
+  return [
+    '🤔 Please check this receipt. Nothing saved yet.',
+    `❓ Not sure about the amount: ${DOUBTS[doubt]}`,
+    '',
+    expense.description,
+    `Amount: ${money(expense.amountCents)}`,
+    `Date: ${day(expense.date)}`,
+    `Paid by: ${paidBy}`,
+    '',
+    'If it matches the receipt, tap Confirm.',
+    'If not, tap Cancel and type it in, e.g. 12.50 lunch.',
+  ].join('\n');
+}
+
+export const refusal = (reason: Refusal): string => REFUSALS[reason];
+export const alreadySaved = (id: number): string => `Already saved as /${id}. Nothing was added.`;

@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tally Bot demo</title>
+<style>
+  :root { --bg:#eef1ee; --panel:#fff; --ink:#17211c; --muted:#56635b; --line:#d5dcd7; --me:#d7f0dd; --accent:#176b43; --chat:#e3eae5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111714; --panel:#1b2420; --ink:#e9f0ec; --muted:#a2b0a8; --line:#33403a; --me:#1f4a34; --accent:#7ed3a4; --chat:#151d19; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 system-ui,sans-serif; }
+  main { max-width:920px; margin:0 auto; padding:24px 16px; display:grid; gap:24px; grid-template-columns:280px minmax(0,1fr); }
+  h1 { font-size:1.5rem; margin:0 0 8px; line-height:1.2; }
+  h2 { font-size:1rem; margin:24px 0 8px; }
+  p { margin:0 0 8px; color:var(--muted); }
+  button, input, select { font:inherit; color:inherit; border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:9px 12px; }
+  button { cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  .samples { display:grid; gap:8px; }
+  .samples button { text-align:left; }
+  .phone { display:flex; flex-direction:column; height:min(760px, calc(100vh - 48px)); background:var(--chat); border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+  header { background:var(--panel); padding:12px 16px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:12px; align-items:center; }
+  header strong { white-space:nowrap; }
+  #balance { font-variant-numeric:tabular-nums; color:var(--muted); font-size:.875rem; text-align:right; }
+  #log { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px; }
+  .msg { max-width:min(88%, 430px); padding:10px 13px; border-radius:12px; background:var(--panel); white-space:pre-wrap; overflow-wrap:anywhere; align-self:flex-start; }
+  .me { align-self:flex-end; background:var(--me); }
+  .actions { display:flex; gap:8px; margin-top:10px; }
+  .actions button { flex:1; padding:7px 10px; }
+  .receipt { white-space:pre; font:13px/1.4 ui-monospace,Menlo,monospace; background:#fffdf6; color:#222; padding:12px; border-radius:4px; overflow-x:auto; }
+  form { display:flex; gap:8px; padding:12px; background:var(--panel); border-top:1px solid var(--line); }
+  form input { flex:1; min-width:0; }
+  @media (max-width:760px) { main { grid-template-columns:minmax(0,1fr); } .phone { height:640px; } }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>Try the Tally Bot</h1>
+    <p>Alex and Sam share costs using an example split. All data is made up and stays in this page.</p>
+    <h2>Send a receipt photo</h2>
+    <div class="samples" id="samples"></div>
+    <p style="margin-top:12px">The receipt readings are pre-written here. The live bot gets them from an AI model.</p>
+  </section>
+  <section class="phone" aria-label="Chat with the bot">
+    <header><strong>Shared expenses</strong><span id="balance" role="status"></span></header>
+    <div id="log" aria-live="polite"></div>
+    <form id="form">
+      <select id="person" aria-label="Send as"><option>Alex</option><option>Sam</option></select>
+      <input id="text" aria-label="Expense" placeholder="12.50 lunch" autocomplete="off" maxlength="200">
+      <button>Send</button>
+    </form>
+  </section>
+</main>
+<script>
+"use strict";
+(() => {
+  var __defProp = Object.defineProperty;
+  var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+  var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
+
+  // src/ledger.ts
+  function split(amountCents, alexPercent) {
+    if (!Number.isSafeInteger(amountCents) || amountCents <= 0) throw new Error("Amount must be a positive number of cents.");
+    if (!Number.isInteger(alexPercent) || alexPercent < 0 || alexPercent > 100) throw new Error("Percent must be a whole number from 0 to 100.");
+    const alexShareCents = Math.floor((amountCents * alexPercent + 50) / 100);
+    return { alexShareCents, samShareCents: amountCents - alexShareCents };
+  }
+  var Ledger = class {
+    constructor(defaultAlexPercent = 50) {
+      this.defaultAlexPercent = defaultAlexPercent;
+      __publicField(this, "expenses", /* @__PURE__ */ new Map());
+      /** Which expense each photo became. Entries outlive Undo, so a resent photo cannot come back. */
+      __publicField(this, "photos", /* @__PURE__ */ new Map());
+      __publicField(this, "nextId", 1);
+    }
+    add(expense, paidBy, alexPercent = this.defaultAlexPercent) {
+      const saved = { ...expense, id: this.nextId, paidBy, alexPercent, ...split(expense.amountCents, alexPercent) };
+      this.nextId += 1;
+      this.expenses.set(saved.id, saved);
+      return saved;
+    }
+    /** Saves a receipt photo at most once, however many times it is sent. */
+    addPhoto(photoId, expense, paidBy) {
+      const earlier = this.photo(photoId);
+      if (earlier) return earlier;
+      const saved = this.add(expense, paidBy);
+      this.photos.set(photoId, saved.id);
+      return { status: "saved", expense: saved };
+    }
+    photo(photoId) {
+      const id = this.photos.get(photoId);
+      if (id === void 0) return null;
+      const expense = this.expenses.get(id);
+      return expense ? { status: "already_saved", expense } : { status: "undone_before" };
+    }
+    undo(id) {
+      return this.expenses.delete(id);
+    }
+    /** Positive: Sam owes Alex. Negative: Alex owes Sam. */
+    balanceCents() {
+      let balance = 0;
+      for (const expense of this.expenses.values()) {
+        balance += expense.paidBy === "Alex" ? expense.samShareCents : -expense.alexShareCents;
+      }
+      return balance;
+    }
+  };
+
+  // src/messages.ts
+  var READING = "\u{1F440} Reading your receipt...";
+  var TYPED_HELP = "\u{1F914} I need an amount and what it was for, e.g. 12.50 lunch. Nothing saved.";
+  var CANCELLED = "\u274C Cancelled. Nothing saved.";
+  var UNDONE = "\u274C Expense cancelled.";
+  var UNDONE_BEFORE = "This receipt was saved before and then undone, so it won't be saved again.\nTo add it, type it in, e.g. 12.50 lunch.";
+  var TYPE_IT = "Send a clearer photo, or type it in, e.g. 12.50 lunch.";
+  var DOUBTS = {
+    no_total_label: "I can't see a printed final total, so this may be a subtotal.",
+    cut_off: "the total is cut off or covered.",
+    several_totals: "more than one amount could be the final total.",
+    handwritten: "there's a handwritten tip or amount.",
+    unclear: "I can't tell for sure that it's the final total."
+  };
+  var REFUSALS = {
+    not_receipt: `\u274C This doesn't look like a receipt. Nothing saved.
+${TYPE_IT}`,
+    several_receipts: "\u274C I can see more than one receipt. Nothing saved.\nSend one photo for each receipt.",
+    foreign: "\u274C This receipt isn't in SGD. Nothing saved.\nType in the SGD amount you were charged, e.g. 12.50 lunch.",
+    incomplete: `\u274C Part of this receipt is cut off or blurry. Nothing saved.
+${TYPE_IT}`,
+    missing_details: `\u274C I couldn't read the amount, currency, date or shop. Nothing saved.
+${TYPE_IT}`
+  };
+  var money = (cents) => `SGD ${(cents / 100).toFixed(2)}`;
+  function today(now = /* @__PURE__ */ new Date()) {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Singapore", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  }
+  function day(date) {
+    return new Intl.DateTimeFormat("en-SG", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(/* @__PURE__ */ new Date(`${date}T00:00:00Z`));
+  }
+  function balanceLine(cents) {
+    if (cents === 0) return "Overall balance: all even.";
+    return cents > 0 ? `Overall balance: Sam owes Alex ${money(cents)}.` : `Overall balance: Alex owes Sam ${money(-cents)}.`;
+  }
+  function savedCard(expense, balanceCents, todayDate = today()) {
+    const owed = expense.paidBy === "Alex" ? expense.samShareCents : expense.alexShareCents;
+    const other = expense.paidBy === "Alex" ? "Sam" : "Alex";
+    return [
+      `\u2705 Saved /${expense.id}: ${expense.description}`,
+      `Amount: ${money(expense.amountCents)}`,
+      ...expense.date === todayDate ? [] : [`Date: ${day(expense.date)}`],
+      `Paid by: ${expense.paidBy}`,
+      `Split (Alex/Sam): ${expense.alexPercent}% / ${100 - expense.alexPercent}%`,
+      `Shares: Alex ${money(expense.alexShareCents)}; Sam ${money(expense.samShareCents)}`,
+      owed > 0 ? `This expense: ${other} owes ${expense.paidBy} ${money(owed)}.` : "This expense: no one owes the other.",
+      balanceLine(balanceCents)
+    ].join("\n");
+  }
+  function askCard(expense, doubt, paidBy) {
+    return [
+      "\u{1F914} Please check this receipt. Nothing saved yet.",
+      `\u2753 Not sure about the amount: ${DOUBTS[doubt]}`,
+      "",
+      expense.description,
+      `Amount: ${money(expense.amountCents)}`,
+      `Date: ${day(expense.date)}`,
+      `Paid by: ${paidBy}`,
+      "",
+      "If it matches the receipt, tap Confirm.",
+      "If not, tap Cancel and type it in, e.g. 12.50 lunch."
+    ].join("\n");
+  }
+  var refusal = (reason) => REFUSALS[reason];
+  var alreadySaved = (id) => `Already saved as /${id}. Nothing was added.`;
+
+  // src/parser.ts
+  var KEYWORDS = {
+    Food: ["coffee", "tea", "breakfast", "lunch", "dinner", "food", "restaurant", "cafe", "noodles", "pizza", "sushi"],
+    Groceries: ["grocery", "groceries", "supermarket"],
+    Transport: ["taxi", "bus", "mrt", "train", "petrol", "parking"],
+    Shopping: ["shopping", "clothes", "shoes", "books"],
+    Bills: ["bill", "bills", "electricity", "water", "internet", "phone", "utilities"],
+    Entertainment: ["movie", "cinema", "concert", "games"],
+    Medical: ["medicine", "pharmacy", "doctor", "clinic"],
+    Travel: ["hotel", "flight", "travel"]
+  };
+  function inferCategory(description) {
+    const words = description.toLowerCase().split(/[^a-z]+/);
+    return Object.keys(KEYWORDS).find((category) => KEYWORDS[category].some((word) => words.includes(word))) ?? "Other";
+  }
+  function parseCents(text) {
+    if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(text)) return null;
+    const cents = Math.round(Number(text.replace(/,/g, "")) * 100);
+    return cents > 0 && cents <= 1e8 ? cents : null;
+  }
+  var MONEY = String.raw`(?:S\$|\$|SGD\s*)?([\d.,]+)`;
+  var AMOUNT_FIRST = new RegExp(`^${MONEY}\\s+(.+)$`, "i");
+  var AMOUNT_LAST = new RegExp(`^(.+?)\\s+${MONEY}$`, "i");
+  function parseExpense(text) {
+    const line = text.trim();
+    const first = AMOUNT_FIRST.exec(line);
+    const last = AMOUNT_LAST.exec(line);
+    const [amount, description] = first ? [first[1], first[2]] : last ? [last[2], last[1]] : ["", ""];
+    const amountCents = parseCents(amount);
+    if (amountCents === null || !/\p{L}/u.test(description)) return null;
+    return { amountCents, description: description.trim(), category: inferCategory(description) };
+  }
+  function parseExpenses(text) {
+    const parsed = [];
+    const failed = [];
+    for (const line of text.split(/\r?\n/).map((value) => value.trim()).filter(Boolean)) {
+      const expense = parseExpense(line);
+      if (expense) parsed.push(expense);
+      else failed.push(line);
+    }
+    return { parsed, failed };
+  }
+
+  // src/receipt.ts
+  function decide(reading) {
+    if (!reading.isReceipt) return { action: "refuse", reason: "not_receipt" };
+    if (reading.purchases.length > 1) return { action: "refuse", reason: "several_receipts" };
+    const purchase2 = reading.purchases[0];
+    if (!reading.complete || !purchase2) return { action: "refuse", reason: "incomplete" };
+    if (purchase2.currency && purchase2.currency !== "SGD") return { action: "refuse", reason: "foreign" };
+    const { description, amountCents, date, category } = purchase2;
+    if (!purchase2.currency || amountCents === null || !Number.isSafeInteger(amountCents) || amountCents <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !description.trim()) {
+      return { action: "refuse", reason: "missing_details" };
+    }
+    const expense = { description, amountCents, date, category };
+    return purchase2.isPrintedFinalTotal && !purchase2.doubt ? { action: "save", expense } : { action: "ask", expense, doubt: purchase2.doubt ?? "unclear" };
+  }
+
+  // demo/app.ts
+  var $ = (id) => document.getElementById(id);
+  var ledger = new Ledger();
+  var log = $("log");
+  var purchase = { currency: "SGD", category: "Food", isPrintedFinalTotal: true };
+  var receipt = (item, complete = true) => ({ isReceipt: true, complete, purchases: [item] });
+  var samples = [
+    {
+      id: "clear",
+      label: "Clear receipt",
+      picture: "SUNRISE CAFE\n\nLaksa          9.80\nIced tea       3.20\n-------------------\nTOTAL     SGD 13.00",
+      reading: receipt({ ...purchase, description: "Sunrise Cafe", amountCents: 1300, date: today() })
+    },
+    {
+      id: "older",
+      label: "Receipt from another day",
+      picture: "HARBOUR BOOKS\n05/01/26\n\nPaperback     29.50\n-------------------\nTOTAL     SGD 29.50",
+      reading: receipt({ ...purchase, description: "Harbour Books", category: "Shopping", amountCents: 2950, date: "2026-01-05" })
+    },
+    {
+      id: "hand",
+      label: "Handwritten total",
+      picture: "OLD QUARTER BISTRO\n\nTotal     SGD 96.00\n\nTip      ~ 10 ~\nTotal   ~ 106 ~",
+      reading: receipt({ ...purchase, description: "Old Quarter Bistro", amountCents: 10600, date: today(), isPrintedFinalTotal: false, doubt: "handwritten" })
+    },
+    {
+      id: "cut",
+      label: "Blurry receipt",
+      picture: "GR__N GROC_R\n\nRice          1_.90\nEggs           _.__\n/ / / / / / / / / /",
+      reading: receipt({ ...purchase, description: "Green Grocer", amountCents: null, date: "" }, false)
+    }
+  ];
+  function show(node, text, actions = []) {
+    node.textContent = text;
+    if (actions.length) {
+      const row = document.createElement("div");
+      row.className = "actions";
+      for (const action of actions) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = action.label;
+        button.onclick = action.run;
+        row.append(button);
+      }
+      node.append(row);
+    }
+    $("balance").textContent = balanceLine(ledger.balanceCents());
+    log.scrollTop = log.scrollHeight;
+  }
+  function bubble(mine = false) {
+    const node = document.createElement("div");
+    node.className = mine ? "msg me" : "msg";
+    log.append(node);
+    return node;
+  }
+  function showSaved(node, expense) {
+    show(node, savedCard(expense, ledger.balanceCents()), [{ label: "\u21A9\uFE0F Undo", run: () => {
+      ledger.undo(expense.id);
+      show(node, UNDONE);
+    } }]);
+  }
+  function sendText(text, person2) {
+    show(bubble(true), text);
+    const { parsed, failed } = parseExpenses(text);
+    for (const item of parsed) showSaved(bubble(), ledger.add({ ...item, date: today() }, person2));
+    if (failed.length || !parsed.length) show(bubble(), TYPED_HELP);
+  }
+  function sendReceipt(sample, person2) {
+    const mine = bubble(true);
+    const picture = document.createElement("div");
+    picture.className = "receipt";
+    picture.textContent = sample.picture;
+    mine.append(picture);
+    const reply = bubble();
+    show(reply, READING);
+    setTimeout(() => {
+      const save = () => {
+        const expense = decision.action === "refuse" ? null : decision.expense;
+        if (!expense) return;
+        const result = ledger.addPhoto(sample.id, expense, person2);
+        if (result.status === "saved") showSaved(reply, result.expense);
+        else show(reply, result.status === "already_saved" ? alreadySaved(result.expense.id) : UNDONE_BEFORE);
+      };
+      const decision = decide(sample.reading);
+      if (decision.action === "refuse") show(reply, refusal(decision.reason));
+      else if (decision.action === "save" || ledger.photo(sample.id)) save();
+      else show(reply, askCard(decision.expense, decision.doubt, person2), [
+        { label: "\u2705 Confirm", run: save },
+        { label: "Cancel", run: () => show(reply, CANCELLED) }
+      ]);
+    }, 900);
+  }
+  var person = () => $("person").value;
+  for (const sample of samples) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = sample.label;
+    button.onclick = () => sendReceipt(sample, person());
+    $("samples").append(button);
+  }
+  $("form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const input = $("text");
+    if (input.value.trim()) sendText(input.value.trim(), person());
+    input.value = "";
+  });
+  show(bubble(), "Hi! Type an expense like 12.50 lunch, or send a receipt photo. Tip: send the same receipt twice, or undo it and send it again.");
+})();
+</script>
+</body>
+</html>

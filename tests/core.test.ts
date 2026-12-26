@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import { Ledger, split } from '../src/ledger';
+import { askCard, balanceLine, savedCard, today } from '../src/messages';
+import { inferCategory, parseCents, parseExpense, parseExpenses } from '../src/parser';
+import { decide, type ReceiptReading } from '../src/receipt';
+
+const lunch = { description: 'Corner Cafe', amountCents: 1001, date: '2026-01-05', category: 'Food' };
+const reading = (purchase: Partial<ReceiptReading['purchases'][number]> = {}, rest: Partial<ReceiptReading> = {}): ReceiptReading => ({
+  isReceipt: true, complete: true, ...rest,
+  purchases: [{ ...lunch, currency: 'SGD', isPrintedFinalTotal: true, ...purchase }],
+});
+
+describe('typed expenses', () => {
+  it.each([
+    ['12.50 lunch', 1250, 'lunch'], ['lunch 12.50', 1250, 'lunch'], ['$5 coffee', 500, 'coffee'],
+    ['S$1,250.00 hotel', 125000, 'hotel'], ['SGD 8 taxi home', 800, 'taxi home'], ['20 2 movie tickets', 2000, '2 movie tickets'],
+  ])('reads %s', (text, amountCents, description) => {
+    expect(parseExpense(text)).toMatchObject({ amountCents, description });
+  });
+  it.each(['', 'lunch', '12.50', '5 10', '0 lunch', '-5 lunch', '1.234 lunch', '1,23 lunch', 'USD 5 lunch extra'])(
+    'refuses %j instead of guessing', text => expect(parseExpense(text)).toBeNull());
+  it('keeps lines it cannot read', () => {
+    expect(parseExpenses('5 coffee\r\n\nno amount\ntaxi 10')).toMatchObject({
+      parsed: [{ amountCents: 500 }, { amountCents: 1000 }], failed: ['no amount'],
+    });
+  });
+  it('matches whole words, so steak is not tea', () => {
+    expect(inferCategory('steak knife')).toBe('Other');
+    expect(inferCategory('iced tea')).toBe('Food');
+  });
+  it('limits amounts', () => expect(parseCents('1000000.01')).toBeNull());
+});
+
+describe('receipts', () => {
+  it('saves a clear printed total', () => expect(decide(reading())).toEqual({ action: 'save', expense: lunch }));
+  it('asks when the total is not certain', () => {
+    expect(decide(reading({ isPrintedFinalTotal: false, doubt: 'cut_off' }))).toMatchObject({ action: 'ask', doubt: 'cut_off' });
+    expect(decide(reading({ isPrintedFinalTotal: false }))).toMatchObject({ action: 'ask', doubt: 'unclear' });
+  });
+  it('never saves when a doubt contradicts a certain total', () => {
+    expect(decide(reading({ doubt: 'handwritten' }))).toMatchObject({ action: 'ask', doubt: 'handwritten' });
+  });
+  it.each([
+    ['not_receipt', reading({}, { isReceipt: false })],
+    ['incomplete', reading({}, { complete: false })],
+    ['incomplete', { isReceipt: true, complete: true, purchases: [] }],
+    ['several_receipts', { ...reading(), purchases: [...reading().purchases, ...reading().purchases] }],
+    ['foreign', reading({ currency: 'USD' })],
+    ['missing_details', reading({ currency: '' })],
+    ['missing_details', reading({ amountCents: null })],
+    ['missing_details', reading({ date: '' })],
+  ] as Array<[string, ReceiptReading]>)('refuses: %s', (reason, value) => {
+    expect(decide(value)).toEqual({ action: 'refuse', reason });
+  });
+});
+
+describe('ledger', () => {
+  it('never loses or creates a cent', () => {
+    for (let cents = 1; cents <= 500; cents += 1) {
+      for (let percent = 0; percent <= 100; percent += 1) {
+        const shares = split(cents, percent);
+        if (shares.alexShareCents + shares.samShareCents !== cents || shares.alexShareCents < 0 || shares.samShareCents < 0) {
+          throw new Error(`${cents} cents at ${percent}% does not add up`);
+        }
+      }
+    }
+    expect(split(1001, 75)).toEqual({ alexShareCents: 751, samShareCents: 250 });
+  });
+  it('tracks who owes whom, and Undo restores the balance', () => {
+    const ledger = new Ledger();
+    ledger.add({ ...lunch, amountCents: 10000 }, 'Alex');
+    expect(ledger.balanceCents()).toBe(5000);
+    const second = ledger.add({ ...lunch, amountCents: 5000 }, 'Sam');
+    expect(ledger.balanceCents()).toBe(2500);
+    expect(ledger.undo(second.id)).toBe(true);
+    expect(ledger.undo(second.id)).toBe(false);
+    expect(ledger.balanceCents()).toBe(5000);
+  });
+  it('saves a photo once, even after Undo', () => {
+    const ledger = new Ledger();
+    const first = ledger.addPhoto('photo-1', lunch, 'Alex');
+    expect(first.status).toBe('saved');
+    expect(ledger.addPhoto('photo-1', lunch, 'Sam').status).toBe('already_saved');
+    expect(ledger.balanceCents()).toBe(500);
+    if (first.status === 'saved') ledger.undo(first.expense.id);
+    expect(ledger.addPhoto('photo-1', lunch, 'Alex').status).toBe('undone_before');
+    expect(ledger.balanceCents()).toBe(0);
+  });
+});
+
+describe('messages', () => {
+  it('shows the date only when it is not today', () => {
+    const saved = new Ledger().add(lunch, 'Alex');
+    expect(savedCard(saved, 400, '2026-01-05')).not.toContain('Date:');
+    expect(savedCard(saved, 400, '2026-01-06')).toContain('Date: 5 Jan 2026');
+  });
+  it('says what is in doubt', () => expect(askCard(lunch, 'handwritten', 'Sam')).toContain('handwritten tip or amount'));
+  it('names who owes whom', () => {
+    expect(balanceLine(400)).toBe('Overall balance: Sam owes Alex SGD 4.00.');
+    expect(balanceLine(-400)).toBe('Overall balance: Alex owes Sam SGD 4.00.');
+  });
+  it('uses Singapore dates', () => expect(today(new Date('2026-01-05T17:00:00Z'))).toBe('2026-01-06'));
+});

@@ -1,0 +1,43 @@
+# Product decisions
+
+## 1. Receipts: save, ask or refuse
+
+**Choice:** a receipt saves itself only when its final total is printed, labelled and readable. If the total is in doubt, the bot asks. If key details are missing, it refuses.
+
+| Option | Why not |
+|---|---|
+| Always ask | Every photo needs extra taps, so typing is faster |
+| Always save | A wrong amount changes the balance without anyone noticing |
+| **Save when clear, ask when unsure** | Chosen: one step for most receipts, and a check where mistakes are likely |
+
+**Trade-off:** the bot sometimes asks about a receipt it read correctly. One extra tap costs less than a wrong balance.
+
+## 2. Explain the doubt
+
+The first review card only said to check the receipt. That left the person to find the problem. The card now names it: no printed total, a covered total, several possible totals, or handwriting. It also says what to do if the amount is wrong.
+
+## 3. The same photo never counts twice
+
+People resend photos when a chat is slow. The bot remembers each photo it has saved, so resending it adds nothing. It keeps remembering after Undo, so a removed expense can't quietly return.
+
+**Trade-off:** adding an undone receipt again means typing it. The bot says so.
+
+## 4. Release in two steps
+
+Auto-save first went live switched off, to check that nothing else had changed. It was then switched on and tested with made-up receipts: save, resend, undo. Each test was removed afterwards.
+
+## 5. What testing changed
+
+| Seen in testing | Change |
+|---|---|
+| Receipt replies looked different from typed ones | Both now use the same card |
+| No sign that the bot was working on a photo | A "Reading your receipt" message, which turns into the result |
+| Expenses named after an item bought | Named after the shop instead |
+| A handwritten total could be missed | Any handwritten amount now means asking first |
+
+## Known gaps
+
+- Two different photos of the same paper receipt count as two expenses.
+- Receipts in other currencies are refused. You type the SGD amount instead.
+- Receipts are sent one photo at a time. Albums are refused.
+- It is built for exactly two people.

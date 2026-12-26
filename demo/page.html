@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tally Bot demo</title>
+<style>
+  :root { --bg:#eef1ee; --panel:#fff; --ink:#17211c; --muted:#56635b; --line:#d5dcd7; --me:#d7f0dd; --accent:#176b43; --chat:#e3eae5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111714; --panel:#1b2420; --ink:#e9f0ec; --muted:#a2b0a8; --line:#33403a; --me:#1f4a34; --accent:#7ed3a4; --chat:#151d19; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 system-ui,sans-serif; }
+  main { max-width:920px; margin:0 auto; padding:24px 16px; display:grid; gap:24px; grid-template-columns:280px minmax(0,1fr); }
+  h1 { font-size:1.5rem; margin:0 0 8px; line-height:1.2; }
+  h2 { font-size:1rem; margin:24px 0 8px; }
+  p { margin:0 0 8px; color:var(--muted); }
+  button, input, select { font:inherit; color:inherit; border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:9px 12px; }
+  button { cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  .samples { display:grid; gap:8px; }
+  .samples button { text-align:left; }
+  .phone { display:flex; flex-direction:column; height:min(760px, calc(100vh - 48px)); background:var(--chat); border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+  header { background:var(--panel); padding:12px 16px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:12px; align-items:center; }
+  header strong { white-space:nowrap; }
+  #balance { font-variant-numeric:tabular-nums; color:var(--muted); font-size:.875rem; text-align:right; }
+  #log { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px; }
+  .msg { max-width:min(88%, 430px); padding:10px 13px; border-radius:12px; background:var(--panel); white-space:pre-wrap; overflow-wrap:anywhere; align-self:flex-start; }
+  .me { align-self:flex-end; background:var(--me); }
+  .actions { display:flex; gap:8px; margin-top:10px; }
+  .actions button { flex:1; padding:7px 10px; }
+  .receipt { white-space:pre; font:13px/1.4 ui-monospace,Menlo,monospace; background:#fffdf6; color:#222; padding:12px; border-radius:4px; overflow-x:auto; }
+  form { display:flex; gap:8px; padding:12px; background:var(--panel); border-top:1px solid var(--line); }
+  form input { flex:1; min-width:0; }
+  @media (max-width:760px) { main { grid-template-columns:minmax(0,1fr); } .phone { height:640px; } }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>Try the Tally Bot</h1>
+    <p>Alex and Sam share costs using an example split. All data is made up and stays in this page.</p>
+    <h2>Send a receipt photo</h2>
+    <div class="samples" id="samples"></div>
+    <p style="margin-top:12px">The receipt readings are pre-written here. The live bot gets them from an AI model.</p>
+  </section>
+  <section class="phone" aria-label="Chat with the bot">
+    <header><strong>Shared expenses</strong><span id="balance" role="status"></span></header>
+    <div id="log" aria-live="polite"></div>
+    <form id="form">
+      <select id="person" aria-label="Send as"><option>Alex</option><option>Sam</option></select>
+      <input id="text" aria-label="Expense" placeholder="12.50 lunch" autocomplete="off" maxlength="200">
+      <button>Send</button>
+    </form>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

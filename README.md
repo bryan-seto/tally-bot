@@ -1,0 +1,62 @@
+# Tally Bot
+
+**A Telegram bot that splits shared expenses between two people. Type `12.50 lunch` or send a receipt photo, and it works out who owes whom.**
+
+**[Try the demo](https://bryan-seto.github.io/tally-bot/demo/)**
+
+![The bot saves a clear receipt, then asks before saving one with a handwritten total](docs/images/demo.png)
+
+This repo is a public showcase: the product thinking, a demo to try, and a small, cleaned-up version of the core rules. The live bot is in a private repo because it handles real expenses. Everything here uses made-up people and data.
+
+## The problem
+
+My wife and I split expenses often, but we kept forgetting to record them until days later. We tried Splitwise, but found it hard to record expenses there too.
+
+So I built a bot for the chat we already use. Most expenses take one message: type `12.50 lunch`, or send a photo of the receipt.
+
+## How it works
+
+| You send | The bot does |
+|---|---|
+| `12.50 lunch` | Saves it, splits it and shows the new balance |
+| A clear receipt photo | Saves it and offers **Undo** |
+| A receipt with an uncertain total | Says what it isn't sure about, and waits for **Confirm** |
+| An unreadable receipt | Saves nothing, and says what to do next |
+| The same photo twice | Recognises it and adds nothing |
+
+## Product decisions
+
+1. **Save when clear, ask when unsure.** Asking every time makes a photo slower than typing. Never asking puts wrong amounts in the balance.
+2. **Say what is uncertain.** "Please check" isn't enough. "There's a handwritten tip or amount" tells you where to look.
+3. **Make mistakes cheap.** Auto-save is only acceptable because Undo is one tap away.
+4. **One look for every expense.** Receipts first had their own message style. Using it showed that the difference was distracting, so both now share one card.
+
+The trade-offs, what changed after real use, and known gaps are in [Product decisions](docs/product-decisions.md).
+
+## Try it
+
+[Open the demo](https://bryan-seto.github.io/tally-bot/demo/) in your browser. There's nothing to install. Receipt readings in the demo are pre-written, so no AI model is called.
+
+To run the tests (Node 22 or later):
+
+```bash
+npm install
+npm test
+```
+
+## What's in the code
+
+| File | What it does |
+|---|---|
+| [`src/parser.ts`](src/parser.ts) | Reads typed expenses, and refuses unclear ones instead of guessing |
+| [`src/receipt.ts`](src/receipt.ts) | Decides whether to save, ask or refuse |
+| [`src/ledger.ts`](src/ledger.ts) | Splits to the exact cent, tracks the balance, and handles Undo and repeat photos |
+| [`src/messages.ts`](src/messages.ts) | Every message the bot sends |
+
+The live bot uses TypeScript, Telegram, PostgreSQL and an AI model that reads receipts. Its hosting, database and AI connection aren't included here.
+
+## My role
+
+I'm a product manager, and I vibe coded this with AI. I decided what to build, set the requirements, made the product decisions and tested it in real use. AI tools wrote most of the code.
+
+[LinkedIn](https://www.linkedin.com/in/bryansetozhanyuan/)
