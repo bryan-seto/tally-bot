@@ -10,6 +10,7 @@ This repo is a public showcase: the product thinking, a demo to try, and a small
 
 ## What's new
 
+- **26 December 2026:** Typing several expenses in one message now works the way people write lists. Dates such as `12/12` stay in the description, bullet points are fine, and if one line is unclear the bot says which one.
 - **26 December 2026:** The bot now asks before saving a receipt that may already be saved, such as when both people send a photo of the same one.
 - **December 2026:** Clear receipts now save themselves, with Undo. If the bot isn't sure, it tells you why and asks first.
 
