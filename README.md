@@ -4,12 +4,13 @@
 
 **[Try the demo](https://bryan-seto.github.io/tally-bot/demo/)**
 
-![The bot saves a clear receipt, then asks before saving one with a handwritten total](docs/images/demo.png)
+![The bot saves a lunch and shows the new total, stays quiet when asked about dinner at 7, and asks who paid when a name is misspelt](docs/images/demo.png)
 
 This repo is a public showcase: the product thinking, a demo to try, and a small, cleaned-up version of the core rules. The live bot is in a private repo because it handles real expenses. Everything here uses made-up people and data.
 
 ## What's new
 
+- **26 December 2026:** The bot now knows when to stay quiet. A clear expense saves straight away with one short message that shows how the total was worked out. If something is unclear, such as a misspelt name, it asks one question before saving. Chat like "Dinner at 7?" gets no reply, and "change to 14" offers to fix your last expense.
 - **26 December 2026:** Each saved expense now has buttons to change the split or who paid, and a tap updates the same message. The message is shorter and includes the new total, so the bot no longer sends a second one with the balance.
 - **26 December 2026:** Bills that repeat every month can now be added once, in the chat, and the bot records them on the day you choose. It also asks before saving a receipt with an old date, which is usually a misread year, and stays quiet when a message is just chat that happens to have a number in it.
 - **26 December 2026:** If one AI model is down or out of quota, the bot now moves to the next one, so receipts still get read. It also tests its AI models every month and suggests newer ones, but a person decides whether to switch.
@@ -27,8 +28,11 @@ So I built a bot for the chat we already use. Most expenses take one message: ty
 
 | You send | The bot does |
 |---|---|
-| `12.50 lunch` | Saves it, splits it and shows the new balance |
-| A tap on a split or payer button | Updates that expense and the balance in the same message |
+| `12.50 lunch` | Saves it, splits it and shows how the total changed |
+| `8 taxi paid by Samm` | Asks who paid, and saves nothing until you tap |
+| `Dinner at 7?` | Nothing. It's chat |
+| `change to 14` | Offers to change your last expense, and names it |
+| Several expenses, one unclear | Saves the clear ones and asks about the other |
 | A clear receipt photo | Saves it and offers **Undo** |
 | A receipt with an uncertain total | Says what it isn't sure about, and waits for **Confirm** |
 | A receipt dated more than 60 days ago | Asks if the date is right |
@@ -41,8 +45,9 @@ So I built a bot for the chat we already use. Most expenses take one message: ty
 
 1. **Save when clear, ask when unsure.** Asking every time makes a photo slower than typing. Never asking puts wrong amounts in the balance.
 2. **Say what is uncertain.** "Please check" isn't enough. "There's a handwritten tip or amount" tells you where to look.
-3. **Make mistakes cheap.** Auto-save is only acceptable because Undo is one tap away.
-4. **One look for every expense.** Receipts first had their own message style. Using it showed that the difference was distracting, so both now share one card.
+3. **Stay out of the way.** The bot lives in a chat people use to talk. It only speaks up when a message looks like an expense.
+4. **Make mistakes cheap.** Auto-save is only acceptable because Undo is one tap away.
+5. **One look for every expense.** Receipts first had their own message style. Using it showed that the difference was distracting, so both now share one card.
 
 The trade-offs, what changed after real use, and known gaps are in [Product decisions](docs/product-decisions.md).
 
@@ -61,7 +66,7 @@ npm test
 
 | File | What it does |
 |---|---|
-| [`src/parser.ts`](src/parser.ts) | Reads typed expenses, and refuses unclear ones instead of guessing |
+| [`src/parser.ts`](src/parser.ts) | Reads typed messages, and decides whether to save, ask or stay quiet |
 | [`src/receipt.ts`](src/receipt.ts) | Decides whether to save, ask or refuse |
 | [`src/ledger.ts`](src/ledger.ts) | Splits to the exact cent, tracks the balance, handles changes, Undo and repeat photos, and finds possible duplicates |
 | [`src/messages.ts`](src/messages.ts) | Every message the bot sends |

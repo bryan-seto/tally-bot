@@ -29,6 +29,7 @@
   .actions { display:flex; gap:8px; margin-top:10px; }
   .actions + .actions { margin-top:8px; }
   .actions button { flex:1; padding:7px 10px; }
+  .reaction { width:fit-content; margin:6px 0 0 auto; padding:1px 8px; border-radius:12px; background:var(--panel); font-size:.875rem; }
   .receipt { white-space:pre; font:13px/1.4 ui-monospace,Menlo,monospace; background:#fffdf6; color:#222; padding:12px; border-radius:4px; overflow-x:auto; }
   form { display:flex; gap:8px; padding:12px; background:var(--panel); border-top:1px solid var(--line); }
   form input { flex:1; min-width:0; }
@@ -40,6 +41,8 @@
   <section>
     <h1>Try the Tally Bot</h1>
     <p>Alex and Sam share costs using an example split. All data is made up and stays in this page.</p>
+    <h2>Send a message</h2>
+    <div class="samples" id="messages"></div>
     <h2>Send a receipt photo</h2>
     <div class="samples" id="samples"></div>
     <p style="margin-top:12px">The receipt readings are pre-written here. The live bot gets them from an AI model.</p>
@@ -106,12 +109,15 @@
       this.photos.set(photoId, id);
       return true;
     }
-    /** Changes the split or who paid. Each call names the wanted result, so a double tap changes nothing more. */
-    change(id, { paidBy, alexPercent }) {
+    /** The person's newest expense, which is what "change to 14" means. */
+    latest(paidBy) {
+      return [...this.expenses.values()].reverse().find((e) => e.paidBy === paidBy) ?? null;
+    }
+    /** Changes the amount only if it is still the one the person was shown. */
+    changeAmount(id, fromCents, toCents) {
       const expense = this.expenses.get(id);
-      if (!expense) return null;
-      const percent = alexPercent ?? expense.alexPercent;
-      const changed = { ...expense, paidBy: paidBy ?? expense.paidBy, alexPercent: percent, ...split(expense.amountCents, percent) };
+      if (!expense || expense.amountCents !== fromCents) return null;
+      const changed = { ...expense, amountCents: toCents, ...split(toCents, expense.alexPercent) };
       this.expenses.set(id, changed);
       return changed;
     }
@@ -152,6 +158,7 @@ ${TYPE_IT}`,
 ${TYPE_IT}`
   };
   var money = (cents) => `SGD ${(cents / 100).toFixed(2)}`;
+  var short = (cents) => `$${(cents / 100).toFixed(2)}`;
   function today(now = /* @__PURE__ */ new Date()) {
     return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Singapore", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
   }
@@ -159,31 +166,62 @@ ${TYPE_IT}`
     return new Intl.DateTimeFormat("en-SG", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(/* @__PURE__ */ new Date(`${date}T00:00:00Z`));
   }
   function balanceLine(cents) {
-    if (cents === 0) return "Overall balance: all even.";
-    return cents > 0 ? `Overall balance: Sam owes Alex ${money(cents)}.` : `Overall balance: Alex owes Sam ${money(-cents)}.`;
+    if (cents === 0) return "\u{1F389} All settled!";
+    return cents > 0 ? `\u{1F4B0} Sam owes Alex ${short(cents)} in total` : `\u{1F4B0} Alex owes Sam ${short(-cents)} in total`;
   }
   function splitLabel(alexPercent) {
     if (alexPercent === 0) return "100% Sam";
     if (alexPercent === 100) return "100% Alex";
     return `${alexPercent}/${100 - alexPercent}`;
   }
-  function savedCard(expense, balanceCents, todayDate = today()) {
+  var EMOJI = {
+    Food: "\u{1F35C}",
+    Groceries: "\u{1F6D2}",
+    Transport: "\u{1F695}",
+    Shopping: "\u{1F6CD}\uFE0F",
+    Bills: "\u{1F4A1}",
+    Entertainment: "\u{1F3AC}",
+    Medical: "\u{1F48A}",
+    Travel: "\u2708\uFE0F"
+  };
+  var title = (e) => `${EMOJI[e.category] ?? "\u{1F4E6}"} ${e.description} \xB7 ${short(e.amountCents)}`;
+  function sumLine(expense, balanceCents) {
+    const added = expense.paidBy === "Alex" ? expense.samShareCents : -expense.alexShareCents;
+    if (added === 0) return null;
+    const before = balanceCents - added;
+    const side = Math.sign(balanceCents || before) || 1;
+    const [first, second] = before * side >= 0 ? [before * side, added * side] : [added * side, before * side];
+    return `${short(first)} ${second < 0 ? "\u2212" : "+"} ${short(Math.abs(second))} = ${short(Math.abs(balanceCents))}`;
+  }
+  function savedCard(expense, balanceCents, todayDate = today(), heading = "\u2705 Saved") {
     const owed = expense.paidBy === "Alex" ? expense.samShareCents : expense.alexShareCents;
     const other = expense.paidBy === "Alex" ? "Sam" : "Alex";
+    const sum = sumLine(expense, balanceCents);
     return [
-      `\u2705 ${expense.description} \xB7 ${money(expense.amountCents)}`,
+      heading,
+      title(expense),
       ...expense.date === todayDate ? [] : [`\u{1F4C5} ${day(expense.date)}`],
-      `\u{1F4B3} ${expense.paidBy} paid`,
-      `\u2696\uFE0F ${splitLabel(expense.alexPercent)} \u2192 ${owed > 0 ? `${other} owes ${money(owed)}` : "nothing owed"}`,
+      `${expense.paidBy} paid \xB7 \u2696\uFE0F ${splitLabel(expense.alexPercent)} \u2192 ${owed > 0 ? `${other} owes ${short(owed)}` : "nothing owed"}`,
       "",
-      `\u{1F4B0} ${balanceLine(balanceCents)}`,
-      `/${expense.id}`
+      balanceLine(balanceCents),
+      ...sum ? [sum] : []
     ].join("\n");
   }
-  var undoneCard = (description, balanceCents) => `\u274C Cancelled: ${description}
-Nothing recorded
-
-\u{1F4B0} ${balanceLine(balanceCents)}`;
+  var savedList = (expenses, balanceCents) => [`\u2705 Saved ${expenses.length}`, ...expenses.map(title), "", balanceLine(balanceCents)].join("\n");
+  var undoneCard = (expenses, balanceCents) => [`\u{1F5D1}\uFE0F Removed${expenses.length > 1 ? ` ${expenses.length}` : ""}`, ...expenses.map(title), "", balanceLine(balanceCents)].join("\n");
+  function question(about, expense) {
+    const ask2 = { payer: "Who paid?", amount: `Is that ${short(expense.amountCents)}?`, expense: `Is this an expense of ${short(expense.amountCents)}?` }[about];
+    return `\u{1F914} ${ask2}
+${title(expense)}
+Not saved yet`;
+  }
+  var changeCard = (expense, toCents) => `\u{1F914} Change your last expense?
+${EMOJI[expense.category] ?? "\u{1F4E6}"} ${expense.description}
+${short(expense.amountCents)} \u27A1\uFE0F ${short(toCents)}
+Not changed yet`;
+  var NOTHING_SAVED = "\u{1F44C} Okay, skipped\nNothing saved.";
+  var NOT_CHANGED = "\u{1F44C} Okay, nothing changed.";
+  var NOTHING_TO_CHANGE = "\u{1F914} I can't find an expense of yours to change.";
   var oldDateLine = (date) => `\u2753 The date looks old: ${day(date)}. Is it right?`;
   function askCard(expense, paidBy, doubt, oldDate = false) {
     return [
@@ -245,15 +283,33 @@ Nothing recorded
     if (amountCents === null || !/\p{L}/u.test(description)) return null;
     return { amountCents, description: description.trim(), category: inferCategory(description) };
   }
-  function parseExpenses(text) {
-    const parsed = [];
-    const failed = [];
-    for (const line of text.split(/\r?\n/).map((value) => value.trim()).filter(Boolean)) {
-      const expense = parseExpense(line);
-      if (expense) parsed.push(expense);
-      else failed.push(line);
+  var PEOPLE = { alex: "Alex", sam: "Sam" };
+  var CHANGE = new RegExp(`^chang(?:e)?\\s+(?:it\\s+)?to\\s+${MONEY}$`, "i");
+  var PLANS = /\b(?:meet|gate|see you|call me|on my way)\b/i;
+  var TYPO = /^\d[\d.]*o[\do]*(?=\s)/i;
+  function readLine(raw) {
+    const text = raw.trim();
+    if (!/\d/.test(text)) return { kind: "chat" };
+    const change = CHANGE.exec(text);
+    if (change) {
+      const amountCents = parseCents(change[1]);
+      return amountCents === null ? { kind: "unreadable" } : { kind: "change", amountCents };
     }
-    return { parsed, failed };
+    const exact = /\d\.\d|\$/.test(text);
+    if (!/\p{L}/u.test(text) || !exact && (text.endsWith("?") || PLANS.test(text))) return { kind: "chat" };
+    const [, body, name] = /^(.*\S)\s+paid\s+by\s+(\S+)$/i.exec(text) ?? [text, text, void 0];
+    const paidBy = name && PEOPLE[name.toLowerCase()];
+    const typo = TYPO.exec(body);
+    const expense = parseExpense(typo ? typo[0].replace(/o/gi, "0") + body.slice(typo[0].length) : body);
+    if (!expense) return { kind: "unreadable" };
+    if (name && !paidBy) return { kind: "ask", about: "payer", expense };
+    const known = { expense, ...paidBy ? { paidBy } : {} };
+    if (typo) return { kind: "ask", about: "amount", ...known };
+    if (expense.category === "Other" && /\s\d{1,2}$/.test(body) && expense.amountCents <= 1200) return { kind: "ask", about: "expense", ...known };
+    return { kind: "save", ...known };
+  }
+  function readMessage(text) {
+    return text.split(/\r?\n/).map((value) => value.trim()).filter(Boolean).map((value) => ({ text: value, line: readLine(value) }));
   }
 
   // src/receipt.ts
@@ -338,30 +394,71 @@ Nothing recorded
     log.append(node);
     return node;
   }
-  function showSaved(node, expense) {
-    const change = (wanted) => () => {
-      const changed = ledger.change(expense.id, wanted);
-      if (changed) showSaved(node, changed);
-    };
-    const other = expense.paidBy === "Alex" ? "Sam" : "Alex";
-    show(
-      node,
-      savedCard(expense, ledger.balanceCents()),
-      [50, 100, 0].map((percent) => ({ label: `${percent === expense.alexPercent ? "\u2713 " : ""}${splitLabel(percent)}`, run: change({ alexPercent: percent }) })),
-      [
-        { label: `\u{1F4B3} ${other} paid`, run: change({ paidBy: other }) },
-        { label: "\u21A9\uFE0F Undo", run: () => {
-          ledger.undo(expense.id);
-          show(node, undoneCard(expense.description, ledger.balanceCents()));
-        } }
-      ]
-    );
+  function react(mine, emoji) {
+    mine.querySelector(".reaction")?.remove();
+    const node = document.createElement("div");
+    node.className = "reaction";
+    node.textContent = emoji;
+    mine.append(node);
+    log.scrollTop = log.scrollHeight;
   }
-  function sendText(text, person2) {
-    show(bubble(true), text);
-    const { parsed, failed } = parseExpenses(text);
-    for (const item of parsed) showSaved(bubble(), ledger.add({ ...item, date: today() }, person2));
-    if (failed.length || !parsed.length) show(bubble(), TYPED_HELP);
+  function showSaved(node, expenses, heading) {
+    const text = expenses.length === 1 ? savedCard(expenses[0], ledger.balanceCents(), today(), heading) : savedList(expenses, ledger.balanceCents());
+    show(node, text, [{ label: expenses.length > 1 ? "\u21A9\uFE0F Undo all" : "\u21A9\uFE0F Undo", run: () => {
+      const removed = expenses.filter(({ id }) => ledger.undo(id));
+      show(node, undoneCard(removed.length ? removed : expenses, ledger.balanceCents()));
+    } }]);
+  }
+  function ask(node, { about, expense, paidBy }, sender, done) {
+    const save = (payer) => () => {
+      showSaved(node, [ledger.add({ ...expense, date: today() }, payer)]);
+      done();
+    };
+    const skip = { label: "\u{1F645} Not an expense", run: () => {
+      show(node, NOTHING_SAVED);
+      done();
+    } };
+    show(node, question(about, expense), ...about === "payer" ? [[{ label: "Alex", run: save("Alex") }, { label: "Sam", run: save("Sam") }], [skip]] : [[{ label: "\u2705 Yes", run: save(paidBy ?? sender) }, skip]]);
+  }
+  function askChange(node, amountCents, sender, done) {
+    const expense = ledger.latest(sender);
+    if (!expense) return show(node, NOTHING_TO_CHANGE);
+    show(node, changeCard(expense, amountCents), [
+      { label: "\u2705 Change it", run: () => {
+        const changed = ledger.changeAmount(expense.id, expense.amountCents, amountCents);
+        if (changed) showSaved(node, [changed], "\u270F\uFE0F Updated");
+        else show(node, NOTHING_TO_CHANGE);
+        done();
+      } },
+      { label: "\u{1F645} Leave it", run: () => {
+        show(node, NOT_CHANGED);
+        done();
+      } }
+    ]);
+  }
+  function sendText(text, sender) {
+    const mine = bubble(true);
+    show(mine, text);
+    const lines = readMessage(text).map(({ line }) => line);
+    const add = (expense, payer) => ledger.add({ ...expense, date: today() }, payer);
+    const saved = lines.flatMap((line) => line.kind === "save" ? [add(line.expense, line.paidBy ?? sender)] : []);
+    if (saved.length) showSaved(bubble(), saved);
+    let open = 0;
+    const done = () => {
+      open -= 1;
+      if (!open) react(mine, "\u{1F44D}");
+    };
+    for (const line of lines) {
+      if (line.kind === "ask") {
+        open += 1;
+        ask(bubble(), line, sender, done);
+      } else if (line.kind === "change") {
+        open += 1;
+        askChange(bubble(), line.amountCents, sender, done);
+      } else if (line.kind === "unreadable") show(bubble(), TYPED_HELP);
+    }
+    if (open || lines.some((line) => line.kind === "unreadable")) react(mine, "\u{1F914}");
+    else if (saved.length) react(mine, "\u{1F44D}");
   }
   function sendReceipt(sample, person2) {
     const mine = bubble(true);
@@ -378,7 +475,7 @@ Nothing recorded
       const { doubt, oldDate } = decision.action === "ask" ? decision : { doubt: void 0, oldDate: false };
       const save = () => {
         const result = ledger.addPhoto(sample.id, expense, person2);
-        if (result.status === "saved") showSaved(reply, result.expense);
+        if (result.status === "saved") showSaved(reply, [result.expense]);
         else show(reply, result.status === "already_saved" ? alreadySaved(result.expense.id) : UNDONE_BEFORE);
       };
       const askIfSame = (seenId) => {
@@ -410,13 +507,20 @@ Nothing recorded
     button.onclick = () => sendReceipt(sample, person());
     $("samples").append(button);
   }
+  for (const text of ["12.50 lunch", "8 taxi paid by Samm", "Dinner at 7?", "change to 14"]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = text;
+    button.onclick = () => sendText(text, person());
+    $("messages").append(button);
+  }
   $("form").addEventListener("submit", (event) => {
     event.preventDefault();
     const input = $("text");
     if (input.value.trim()) sendText(input.value.trim(), person());
     input.value = "";
   });
-  show(bubble(), "Hi! Type an expense like 12.50 lunch, or send a receipt photo. Try this: send the clear receipt, then the new photo of it.");
+  show(bubble(), "Hi! Type an expense like 12.50 lunch, or send a receipt photo. I stay quiet when you are just chatting.");
 })();
 </script>
 </body>

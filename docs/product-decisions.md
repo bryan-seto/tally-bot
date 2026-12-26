@@ -71,7 +71,32 @@ Either person can cancel a bill, and the bot warns once if one can't be recorded
 
 **Trade-off:** it suits fixed amounts. A bill that changes each month still has to be typed in.
 
-## 8. What testing changed
+## 8. Typed messages: save, ask or stay quiet
+
+The bot shares a chat with real conversation, so most of the work is telling the two apart.
+
+| Option | Why not |
+|---|---|
+| Reply to everything | Error messages in the middle of a conversation are annoying |
+| Guess from any number | "Meet at gate 5" becomes a $5 expense |
+| Let an AI decide | It can be wrong in ways that are hard to predict or test |
+| **Fixed rules, and one question when unsure** | Chosen: the same message always gets the same answer |
+
+A question names the expense and offers buttons. Nothing unclear is saved until someone taps. In a list, the clear lines are saved first. Unclear messages are kept for one week, to improve the rules.
+
+The rules were checked against past messages before release: none was saved wrongly.
+
+**Trade-off:** a small number with an unfamiliar word, such as "haircut 12", gets a question, because it could be a price or a time.
+
+## 9. Show the sum, not just the total
+
+After each expense the total changed, and checking it meant scrolling up to the last one. The message now shows the sum, such as "$20.00 − $7.50 = $12.50".
+
+To keep the message short, the buttons for changing the split and payer were replaced by a single Edit button. This demo leaves Edit out.
+
+**Trade-off:** changing a split takes more steps than before.
+
+## 10. What testing changed
 
 | Seen in testing | Change |
 |---|---|
@@ -79,11 +104,12 @@ Either person can cancel a bill, and the bot warns once if one can't be recorded
 | No sign that the bot was working on a photo | A "Reading your receipt" message, which turns into the result |
 | Expenses named after an item bought | Named after the shop instead |
 | Normal chat with a number in it got an error reply | The bot stays quiet when a message is clearly chat |
+| A list ending with its own total could be counted twice | A total that matches the list is left out, and one that doesn't is asked about |
 | A handwritten total could be missed | Any handwritten amount now means asking first |
 
 ## Known gaps
 
-- Only the message you tap is updated. An older message about the same expense can still show the previous split.
+- Only the message you tap is updated. An older message about the same expense can still show the previous amount.
 - The duplicate question is only for photos. Typing an expense that is already saved adds it again.
 - Receipts in other currencies are refused. You type the SGD amount instead.
 - Receipts are sent one photo at a time. Albums are refused.

@@ -1,3 +1,5 @@
+import type { Person } from './ledger';
+
 /** Reads short typed expenses such as "12.50 lunch" without calling an AI model. */
 export interface TypedExpense {
   amountCents: number;
@@ -43,14 +45,47 @@ export function parseExpense(text: string): TypedExpense | null {
   return { amountCents, description: description.trim(), category: inferCategory(description) };
 }
 
-/** One expense per line. Lines that cannot be read are returned, never dropped silently. */
-export function parseExpenses(text: string): { parsed: TypedExpense[]; failed: string[] } {
-  const parsed: TypedExpense[] = [];
-  const failed: string[] = [];
-  for (const line of text.split(/\r?\n/).map(value => value.trim()).filter(Boolean)) {
-    const expense = parseExpense(line);
-    if (expense) parsed.push(expense);
-    else failed.push(line);
+export type Line =
+  | { kind: 'save'; expense: TypedExpense; paidBy?: Person }
+  /** Nothing is saved until someone taps an answer. */
+  | { kind: 'ask'; about: 'payer' | 'amount' | 'expense'; expense: TypedExpense; paidBy?: Person }
+  | { kind: 'change'; amountCents: number }
+  | { kind: 'unreadable' }
+  | { kind: 'chat' };
+
+const PEOPLE: Record<string, Person> = { alex: 'Alex', sam: 'Sam' };
+const CHANGE = new RegExp(`^chang(?:e)?\\s+(?:it\\s+)?to\\s+${MONEY}$`, 'i');
+const PLANS = /\b(?:meet|gate|see you|call me|on my way)\b/i;
+/** A letter o typed for a zero, as in "1.5o". */
+const TYPO = /^\d[\d.]*o[\do]*(?=\s)/i;
+
+/** Decides what one typed line is: save it, ask one question, or leave it alone because it is chat. */
+export function readLine(raw: string): Line {
+  const text = raw.trim();
+  if (!/\d/.test(text)) return { kind: 'chat' };
+  const change = CHANGE.exec(text);
+  if (change) {
+    const amountCents = parseCents(change[1]);
+    return amountCents === null ? { kind: 'unreadable' } : { kind: 'change', amountCents };
   }
-  return { parsed, failed };
+  const exact = /\d\.\d|\$/.test(text);
+  if (!/\p{L}/u.test(text) || (!exact && (text.endsWith('?') || PLANS.test(text)))) return { kind: 'chat' };
+
+  const [, body, name] = /^(.*\S)\s+paid\s+by\s+(\S+)$/i.exec(text) ?? [text, text, undefined];
+  const paidBy = name && PEOPLE[name.toLowerCase()];
+  const typo = TYPO.exec(body);
+  const expense = parseExpense(typo ? typo[0].replace(/o/gi, '0') + body.slice(typo[0].length) : body);
+  if (!expense) return { kind: 'unreadable' };
+  // A name that is almost right is asked about, never guessed.
+  if (name && !paidBy) return { kind: 'ask', about: 'payer', expense };
+  const known = { expense, ...(paidBy ? { paidBy } : {}) };
+  if (typo) return { kind: 'ask', about: 'amount', ...known };
+  // "haircut 12" could be $12 or 12 o'clock.
+  if (expense.category === 'Other' && /\s\d{1,2}$/.test(body) && expense.amountCents <= 1200) return { kind: 'ask', about: 'expense', ...known };
+  return { kind: 'save', ...known };
+}
+
+/** One result per line, so clear lines can be saved while an unclear one waits for an answer. */
+export function readMessage(text: string): Array<{ text: string; line: Line }> {
+  return text.split(/\r?\n/).map(value => value.trim()).filter(Boolean).map(value => ({ text: value, line: readLine(value) }));
 }

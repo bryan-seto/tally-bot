@@ -1,6 +1,9 @@
 import { Ledger, type Expense, type Person } from '../src/ledger';
-import { alreadySaved, askCard, balanceLine, CANCELLED, duplicateCard, READING, refusal, savedCard, skipped, splitLabel, today, TYPED_HELP, UNDONE_BEFORE, undoneCard } from '../src/messages';
-import { parseExpenses } from '../src/parser';
+import {
+  alreadySaved, askCard, balanceLine, CANCELLED, changeCard, duplicateCard, NOT_CHANGED, NOTHING_SAVED, NOTHING_TO_CHANGE, question, READING, refusal,
+  savedCard, savedList, skipped, today, TYPED_HELP, UNDONE_BEFORE, undoneCard,
+} from '../src/messages';
+import { readMessage, type Line, type TypedExpense } from '../src/parser';
 import { decide, type ReceiptReading } from '../src/receipt';
 
 type Action = { label: string; run: () => void };
@@ -55,23 +58,63 @@ function bubble(mine = false): HTMLElement {
   return node;
 }
 
-function showSaved(node: HTMLElement, expense: Expense): void {
-  const change = (wanted: Parameters<Ledger['change']>[1]) => (): void => {
-    const changed = ledger.change(expense.id, wanted);
-    if (changed) showSaved(node, changed);
-  };
-  const other: Person = expense.paidBy === 'Alex' ? 'Sam' : 'Alex';
-  show(node, savedCard(expense, ledger.balanceCents()),
-    [50, 100, 0].map(percent => ({ label: `${percent === expense.alexPercent ? '✓ ' : ''}${splitLabel(percent)}`, run: change({ alexPercent: percent }) })),
-    [{ label: `💳 ${other} paid`, run: change({ paidBy: other }) },
-      { label: '↩️ Undo', run: () => { ledger.undo(expense.id); show(node, undoneCard(expense.description, ledger.balanceCents())); } }]);
+function react(mine: HTMLElement, emoji: string): void {
+  mine.querySelector('.reaction')?.remove();
+  const node = document.createElement('div');
+  node.className = 'reaction';
+  node.textContent = emoji;
+  mine.append(node);
+  log.scrollTop = log.scrollHeight;
 }
 
-function sendText(text: string, person: Person): void {
-  show(bubble(true), text);
-  const { parsed, failed } = parseExpenses(text);
-  for (const item of parsed) showSaved(bubble(), ledger.add({ ...item, date: today() }, person));
-  if (failed.length || !parsed.length) show(bubble(), TYPED_HELP);
+function showSaved(node: HTMLElement, expenses: Expense[], heading?: string): void {
+  const text = expenses.length === 1 ? savedCard(expenses[0], ledger.balanceCents(), today(), heading) : savedList(expenses, ledger.balanceCents());
+  show(node, text, [{ label: expenses.length > 1 ? '↩️ Undo all' : '↩️ Undo', run: () => {
+    const removed = expenses.filter(({ id }) => ledger.undo(id));
+    show(node, undoneCard(removed.length ? removed : expenses, ledger.balanceCents()));
+  } }]);
+}
+
+function ask(node: HTMLElement, { about, expense, paidBy }: Extract<Line, { kind: 'ask' }>, sender: Person, done: () => void): void {
+  const save = (payer: Person) => (): void => { showSaved(node, [ledger.add({ ...expense, date: today() }, payer)]); done(); };
+  const skip = { label: '🙅 Not an expense', run: (): void => { show(node, NOTHING_SAVED); done(); } };
+  show(node, question(about, expense), ...(about === 'payer'
+    ? [[{ label: 'Alex', run: save('Alex') }, { label: 'Sam', run: save('Sam') }], [skip]]
+    : [[{ label: '✅ Yes', run: save(paidBy ?? sender) }, skip]]));
+}
+
+function askChange(node: HTMLElement, amountCents: number, sender: Person, done: () => void): void {
+  const expense = ledger.latest(sender);
+  if (!expense) return show(node, NOTHING_TO_CHANGE);
+  show(node, changeCard(expense, amountCents), [
+    { label: '✅ Change it', run: () => {
+      const changed = ledger.changeAmount(expense.id, expense.amountCents, amountCents);
+      if (changed) showSaved(node, [changed], '✏️ Updated');
+      else show(node, NOTHING_TO_CHANGE);
+      done();
+    } },
+    { label: '🙅 Leave it', run: () => { show(node, NOT_CHANGED); done(); } },
+  ]);
+}
+
+function sendText(text: string, sender: Person): void {
+  const mine = bubble(true);
+  show(mine, text);
+  const lines = readMessage(text).map(({ line }) => line);
+  const add = (expense: TypedExpense, payer: Person): Expense => ledger.add({ ...expense, date: today() }, payer);
+  // Clear lines are saved first, so one unclear line never holds up the rest.
+  const saved = lines.flatMap(line => (line.kind === 'save' ? [add(line.expense, line.paidBy ?? sender)] : []));
+  if (saved.length) showSaved(bubble(), saved);
+  let open = 0;
+  const done = (): void => { open -= 1; if (!open) react(mine, '👍'); };
+  for (const line of lines) {
+    if (line.kind === 'ask') { open += 1; ask(bubble(), line, sender, done); }
+    else if (line.kind === 'change') { open += 1; askChange(bubble(), line.amountCents, sender, done); }
+    else if (line.kind === 'unreadable') show(bubble(), TYPED_HELP);
+  }
+  // Chat gets no reaction and no reply.
+  if (open || lines.some(line => line.kind === 'unreadable')) react(mine, '🤔');
+  else if (saved.length) react(mine, '👍');
 }
 
 function sendReceipt(sample: Sample, person: Person): void {
@@ -89,7 +132,7 @@ function sendReceipt(sample: Sample, person: Person): void {
     const { doubt, oldDate } = decision.action === 'ask' ? decision : { doubt: undefined, oldDate: false };
     const save = (): void => {
       const result = ledger.addPhoto(sample.id, expense, person);
-      if (result.status === 'saved') showSaved(reply, result.expense);
+      if (result.status === 'saved') showSaved(reply, [result.expense]);
       else show(reply, result.status === 'already_saved' ? alreadySaved(result.expense.id) : UNDONE_BEFORE);
     };
     /** Asks about a matching expense, unless the person has already said it is a different one. */
@@ -118,10 +161,17 @@ for (const sample of samples) {
   button.onclick = () => sendReceipt(sample, person());
   $('samples').append(button);
 }
+for (const text of ['12.50 lunch', '8 taxi paid by Samm', 'Dinner at 7?', 'change to 14']) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = text;
+  button.onclick = () => sendText(text, person());
+  $('messages').append(button);
+}
 $('form').addEventListener('submit', event => {
   event.preventDefault();
   const input = $<HTMLInputElement>('text');
   if (input.value.trim()) sendText(input.value.trim(), person());
   input.value = '';
 });
-show(bubble(), 'Hi! Type an expense like 12.50 lunch, or send a receipt photo. Try this: send the clear receipt, then the new photo of it.');
+show(bubble(), 'Hi! Type an expense like 12.50 lunch, or send a receipt photo. I stay quiet when you are just chatting.');

@@ -29,6 +29,7 @@
   .actions { display:flex; gap:8px; margin-top:10px; }
   .actions + .actions { margin-top:8px; }
   .actions button { flex:1; padding:7px 10px; }
+  .reaction { width:fit-content; margin:6px 0 0 auto; padding:1px 8px; border-radius:12px; background:var(--panel); font-size:.875rem; }
   .receipt { white-space:pre; font:13px/1.4 ui-monospace,Menlo,monospace; background:#fffdf6; color:#222; padding:12px; border-radius:4px; overflow-x:auto; }
   form { display:flex; gap:8px; padding:12px; background:var(--panel); border-top:1px solid var(--line); }
   form input { flex:1; min-width:0; }
@@ -40,6 +41,8 @@
   <section>
     <h1>Try the Tally Bot</h1>
     <p>Alex and Sam share costs using an example split. All data is made up and stays in this page.</p>
+    <h2>Send a message</h2>
+    <div class="samples" id="messages"></div>
     <h2>Send a receipt photo</h2>
     <div class="samples" id="samples"></div>
     <p style="margin-top:12px">The receipt readings are pre-written here. The live bot gets them from an AI model.</p>

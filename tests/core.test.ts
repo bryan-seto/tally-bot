@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Ledger, split } from '../src/ledger';
-import { askCard, balanceLine, duplicateCard, savedCard, splitLabel, today, undoneCard } from '../src/messages';
-import { inferCategory, parseCents, parseExpense, parseExpenses } from '../src/parser';
+import { askCard, balanceLine, changeCard, duplicateCard, question, savedCard, savedList, splitLabel, sumLine, today, undoneCard } from '../src/messages';
+import { inferCategory, parseCents, parseExpense, readLine, readMessage } from '../src/parser';
 import { decide as decideOn, isOldDate, type ReceiptReading } from '../src/receipt';
 
 const lunch = { description: 'Corner Cafe', amountCents: 1001, date: '2026-01-05', category: 'Food' };
@@ -21,10 +21,22 @@ describe('typed expenses', () => {
   });
   it.each(['', 'lunch', '12.50', '5 10', '0 lunch', '-5 lunch', '1.234 lunch', '1,23 lunch', 'USD 5 lunch extra'])(
     'refuses %j instead of guessing', text => expect(parseExpense(text)).toBeNull());
-  it('keeps lines it cannot read', () => {
-    expect(parseExpenses('5 coffee\r\n\nno amount\ntaxi 10')).toMatchObject({
-      parsed: [{ amountCents: 500 }, { amountCents: 1000 }], failed: ['no amount'],
-    });
+  it.each(['meet at gate 5', 'Dinner at 7?', 'see you at 6', 'good morning', '12.50', 'on my way, 10 min'])('stays quiet for chat: %s', text =>
+    expect(readLine(text)).toEqual({ kind: 'chat' }));
+  it('reads who paid, and asks when the name is not exact', () => {
+    expect(readLine('8 taxi paid by sam')).toMatchObject({ kind: 'save', paidBy: 'Sam', expense: { amountCents: 800, description: 'taxi' } });
+    expect(readLine('8 taxi paid by Samm')).toMatchObject({ kind: 'ask', about: 'payer', expense: { amountCents: 800, description: 'taxi' } });
+  });
+  it('asks when the amount may be a typo or a time', () => {
+    expect(readLine('1.5o coffee')).toMatchObject({ kind: 'ask', about: 'amount', expense: { amountCents: 150 } });
+    expect(readLine('haircut 12')).toMatchObject({ kind: 'ask', about: 'expense', expense: { amountCents: 1200 } });
+    expect(readLine('lunch 12').kind).toBe('save');
+    expect(readLine('haircut 12.00').kind).toBe('save');
+  });
+  it.each(['change to 14', 'Chang to 14', 'change it to $14.00'])('treats %s as a correction, never a new expense', text =>
+    expect(readLine(text)).toEqual({ kind: 'change', amountCents: 1400 }));
+  it('reads each line on its own, so one unclear line does not hold up the rest', () => {
+    expect(readMessage('5 coffee\r\n\ntaxi 10\n1.5o tea\n1,23 lunch').map(({ line }) => line.kind)).toEqual(['save', 'save', 'ask', 'unreadable']);
   });
   it('matches whole words, so steak is not tea', () => {
     expect(inferCategory('steak knife')).toBe('Other');
@@ -84,17 +96,16 @@ describe('ledger', () => {
     expect(ledger.undo(second.id)).toBe(false);
     expect(ledger.balanceCents()).toBe(5000);
   });
-  it('changes the split or who paid, and a double tap changes nothing more', () => {
+  it('changes the amount once, and only from the amount shown', () => {
     const ledger = new Ledger();
+    ledger.add({ ...lunch, amountCents: 9900 }, 'Sam');
     const { id } = ledger.add({ ...lunch, amountCents: 1000 }, 'Alex');
-    expect(ledger.change(id, { alexPercent: 0 })).toMatchObject({ paidBy: 'Alex', alexShareCents: 0, samShareCents: 1000 });
-    ledger.change(id, { alexPercent: 0 });
-    expect(ledger.balanceCents()).toBe(1000);
-    expect(ledger.change(id, { paidBy: 'Sam' })).toMatchObject({ paidBy: 'Sam', alexPercent: 0 });
-    expect(ledger.balanceCents()).toBe(0);
+    expect(ledger.latest('Alex')?.id).toBe(id);
+    expect(ledger.changeAmount(id, 1000, 1400)).toMatchObject({ amountCents: 1400, alexShareCents: 700, samShareCents: 700 });
+    expect(ledger.changeAmount(id, 1000, 1400)).toBeNull();
     ledger.undo(id);
-    expect(ledger.change(id, { alexPercent: 50 })).toBeNull();
-    expect(ledger.balanceCents()).toBe(0);
+    expect(ledger.latest('Alex')).toBeNull();
+    expect(ledger.changeAmount(id, 1400, 1000)).toBeNull();
   });
   it('saves a photo once, even after Undo', () => {
     const ledger = new Ledger();
@@ -147,12 +158,33 @@ describe('messages', () => {
     expect(savedCard(saved, 400, '2026-01-05')).not.toContain('📅');
     expect(savedCard(saved, 400, '2026-01-06')).toContain('📅 5 Jan 2026');
   });
-  it('fits the payer, split, debt and total in one short message', () => {
-    const saved = new Ledger().add({ ...lunch, amountCents: 1000 }, 'Alex');
-    expect(savedCard(saved, 500, lunch.date)).toBe(
-      '✅ Corner Cafe · SGD 10.00\n💳 Alex paid\n⚖️ 50/50 → Sam owes SGD 5.00\n\n💰 Overall balance: Sam owes Alex SGD 5.00.\n/1');
+  it('fits the payer, split, debt, total and sum in one short message', () => {
+    const ledger = new Ledger();
+    ledger.add({ ...lunch, amountCents: 4000 }, 'Alex');
+    const saved = ledger.add({ ...lunch, amountCents: 1500 }, 'Sam');
+    expect(savedCard(saved, ledger.balanceCents(), lunch.date)).toBe(
+      '✅ Saved\n🍜 Corner Cafe · $15.00\nSam paid · ⚖️ 50/50 → Alex owes $7.50\n\n💰 Sam owes Alex $12.50 in total\n$20.00 − $7.50 = $12.50');
     expect([splitLabel(0), splitLabel(50), splitLabel(100)]).toEqual(['100% Sam', '50/50', '100% Alex']);
-    expect(undoneCard('Corner Cafe', 0)).toContain('Nothing recorded');
+    expect(undoneCard([saved], 0)).toBe('🗑️ Removed\n🍜 Corner Cafe · $15.00\n\n🎉 All settled!');
+    expect(savedList([saved, saved], 0)).toMatch(/^✅ Saved 2\n/);
+  });
+  it('shows a sum that adds up, whoever paid and whichever way the debt goes', () => {
+    const cents = (text: string): number => Math.round(Number(text.replace('$', '')) * 100);
+    for (const before of [-3000, -500, 0, 500, 3000]) for (const paidBy of ['Alex', 'Sam'] as const) for (const percent of [0, 30, 50, 100]) {
+      const expense = new Ledger().add({ ...lunch, amountCents: 1001 }, paidBy, percent);
+      const after = before + (paidBy === 'Alex' ? expense.samShareCents : -expense.alexShareCents);
+      const sum = sumLine(expense, after);
+      if (after === before) { expect(sum).toBeNull(); continue; }
+      const [a, sign, b, , total] = sum!.split(' ');
+      expect(cents(a) + (sign === '−' ? -1 : 1) * cents(b)).toBe(cents(total));
+      expect(cents(total)).toBe(Math.abs(after));
+    }
+  });
+  it('asks one short question that names the expense', () => {
+    const taxi = { amountCents: 800, description: 'taxi', category: 'Transport' };
+    expect(question('payer', taxi)).toBe('🤔 Who paid?\n🚕 taxi · $8.00\nNot saved yet');
+    expect(question('amount', taxi)).toContain('Is that $8.00?');
+    expect(changeCard(new Ledger().add(lunch, 'Alex'), 1400)).toContain('Corner Cafe\n$10.01 ➡️ $14.00');
   });
   it('says what is in doubt', () => expect(askCard(lunch, 'Sam', 'handwritten')).toContain('handwritten tip or amount'));
   it('asks about an old date without doubting the amount', () => {
@@ -162,8 +194,8 @@ describe('messages', () => {
     expect(askCard(lunch, 'Sam', 'handwritten')).not.toContain('looks old');
   });
   it('names who owes whom', () => {
-    expect(balanceLine(400)).toBe('Overall balance: Sam owes Alex SGD 4.00.');
-    expect(balanceLine(-400)).toBe('Overall balance: Alex owes Sam SGD 4.00.');
+    expect(balanceLine(400)).toBe('💰 Sam owes Alex $4.00 in total');
+    expect(balanceLine(-400)).toBe('💰 Alex owes Sam $4.00 in total');
   });
   it('uses Singapore dates', () => expect(today(new Date('2026-01-05T17:00:00Z'))).toBe('2026-01-06'));
 });

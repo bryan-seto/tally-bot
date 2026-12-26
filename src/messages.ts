@@ -1,4 +1,5 @@
 import type { Expense } from './ledger';
+import type { TypedExpense } from './parser';
 import type { Doubt, ReceiptExpense, Refusal } from './receipt';
 
 export const READING = '👀 Reading your receipt...';
@@ -26,6 +27,7 @@ const REFUSALS: Record<Refusal, string> = {
 };
 
 export const money = (cents: number): string => `SGD ${(cents / 100).toFixed(2)}`;
+const short = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
 
 export function today(now = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
@@ -37,8 +39,8 @@ function day(date: string): string {
 }
 
 export function balanceLine(cents: number): string {
-  if (cents === 0) return 'Overall balance: all even.';
-  return cents > 0 ? `Overall balance: Sam owes Alex ${money(cents)}.` : `Overall balance: Alex owes Sam ${money(-cents)}.`;
+  if (cents === 0) return '🎉 All settled!';
+  return cents > 0 ? `💰 Sam owes Alex ${short(cents)} in total` : `💰 Alex owes Sam ${short(-cents)} in total`;
 }
 
 /** Whose cost it is, Alex first: "50/50", or "100% Sam" when one person bears all of it. */
@@ -48,23 +50,58 @@ export function splitLabel(alexPercent: number): string {
   return `${alexPercent}/${100 - alexPercent}`;
 }
 
+const EMOJI: Record<string, string> = {
+  Food: '🍜', Groceries: '🛒', Transport: '🚕', Shopping: '🛍️', Bills: '💡', Entertainment: '🎬', Medical: '💊', Travel: '✈️',
+};
+const title = (e: Pick<TypedExpense, 'amountCents' | 'category' | 'description'>): string =>
+  `${EMOJI[e.category] ?? '📦'} ${e.description} · ${short(e.amountCents)}`;
+
+/** Shows how this expense led to the new total, e.g. "$20.00 − $7.50 = $12.50". */
+export function sumLine(expense: Expense, balanceCents: number): string | null {
+  const added = expense.paidBy === 'Alex' ? expense.samShareCents : -expense.alexShareCents;
+  if (added === 0) return null;
+  const before = balanceCents - added;
+  // Read from the side of whoever is owed now, so the result is never negative.
+  const side = Math.sign(balanceCents || before) || 1;
+  const [first, second] = before * side >= 0 ? [before * side, added * side] : [added * side, before * side];
+  return `${short(first)} ${second < 0 ? '−' : '+'} ${short(Math.abs(second))} = ${short(Math.abs(balanceCents))}`;
+}
+
 /** Typed expenses and receipts share this card. The date appears only when it is not today. */
-export function savedCard(expense: Expense, balanceCents: number, todayDate = today()): string {
+export function savedCard(expense: Expense, balanceCents: number, todayDate = today(), heading = '✅ Saved'): string {
   const owed = expense.paidBy === 'Alex' ? expense.samShareCents : expense.alexShareCents;
   const other = expense.paidBy === 'Alex' ? 'Sam' : 'Alex';
+  const sum = sumLine(expense, balanceCents);
   return [
-    `✅ ${expense.description} · ${money(expense.amountCents)}`,
+    heading,
+    title(expense),
     ...(expense.date === todayDate ? [] : [`📅 ${day(expense.date)}`]),
-    `💳 ${expense.paidBy} paid`,
-    `⚖️ ${splitLabel(expense.alexPercent)} → ${owed > 0 ? `${other} owes ${money(owed)}` : 'nothing owed'}`,
+    `${expense.paidBy} paid · ⚖️ ${splitLabel(expense.alexPercent)} → ${owed > 0 ? `${other} owes ${short(owed)}` : 'nothing owed'}`,
     '',
-    `💰 ${balanceLine(balanceCents)}`,
-    `/${expense.id}`,
+    balanceLine(balanceCents),
+    ...(sum ? [sum] : []),
   ].join('\n');
 }
 
-export const undoneCard = (description: string, balanceCents: number): string =>
-  `❌ Cancelled: ${description}\nNothing recorded\n\n💰 ${balanceLine(balanceCents)}`;
+/** Several expenses from one message share one card, with the total only. */
+export const savedList = (expenses: Expense[], balanceCents: number): string =>
+  [`✅ Saved ${expenses.length}`, ...expenses.map(title), '', balanceLine(balanceCents)].join('\n');
+
+export const undoneCard = (expenses: Expense[], balanceCents: number): string =>
+  [`🗑️ Removed${expenses.length > 1 ? ` ${expenses.length}` : ''}`, ...expenses.map(title), '', balanceLine(balanceCents)].join('\n');
+
+/** One short question that names the expense it is about. */
+export function question(about: 'payer' | 'amount' | 'expense', expense: TypedExpense): string {
+  const ask = { payer: 'Who paid?', amount: `Is that ${short(expense.amountCents)}?`, expense: `Is this an expense of ${short(expense.amountCents)}?` }[about];
+  return `🤔 ${ask}\n${title(expense)}\nNot saved yet`;
+}
+
+export const changeCard = (expense: Expense, toCents: number): string =>
+  `🤔 Change your last expense?\n${EMOJI[expense.category] ?? '📦'} ${expense.description}\n${short(expense.amountCents)} ➡️ ${short(toCents)}\nNot changed yet`;
+
+export const NOTHING_SAVED = '👌 Okay, skipped\nNothing saved.';
+export const NOT_CHANGED = '👌 Okay, nothing changed.';
+export const NOTHING_TO_CHANGE = "🤔 I can't find an expense of yours to change.";
 
 const oldDateLine = (date: string): string => `❓ The date looks old: ${day(date)}. Is it right?`;
 

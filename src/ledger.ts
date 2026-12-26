@@ -66,12 +66,16 @@ export class Ledger {
     return true;
   }
 
-  /** Changes the split or who paid. Each call names the wanted result, so a double tap changes nothing more. */
-  change(id: number, { paidBy, alexPercent }: { paidBy?: Person; alexPercent?: number }): Expense | null {
+  /** The person's newest expense, which is what "change to 14" means. */
+  latest(paidBy: Person): Expense | null {
+    return [...this.expenses.values()].reverse().find(e => e.paidBy === paidBy) ?? null;
+  }
+
+  /** Changes the amount only if it is still the one the person was shown. */
+  changeAmount(id: number, fromCents: number, toCents: number): Expense | null {
     const expense = this.expenses.get(id);
-    if (!expense) return null;
-    const percent = alexPercent ?? expense.alexPercent;
-    const changed = { ...expense, paidBy: paidBy ?? expense.paidBy, alexPercent: percent, ...split(expense.amountCents, percent) };
+    if (!expense || expense.amountCents !== fromCents) return null;
+    const changed = { ...expense, amountCents: toCents, ...split(toCents, expense.alexPercent) };
     this.expenses.set(id, changed);
     return changed;
   }
