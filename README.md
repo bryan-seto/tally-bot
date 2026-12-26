@@ -8,6 +8,10 @@
 
 This repo is a public showcase: the product thinking, a demo to try, and a small, cleaned-up version of the core rules. The live bot is in a private repo because it handles real expenses. Everything here uses made-up people and data.
 
+## What's new
+
+- **December 2026:** Clear receipts now save themselves, with Undo. If the bot isn't sure, it tells you why and asks first.
+
 ## The problem
 
 My wife and I split expenses often, but we kept forgetting to record them until days later. We tried Splitwise, but found it hard to record expenses there too.
