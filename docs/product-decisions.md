@@ -1,5 +1,7 @@
 # Product decisions
 
+**Who it's for:** couples who live together and split their bills. It isn't meant for groups. With only two people, the bot never has to ask who shared an expense, and there is only ever one balance to show.
+
 ## 1. Receipts: save, ask or refuse
 
 **Choice:** a receipt saves itself only when its final total is printed, labelled and readable, and its date is recent. If the total or date is in doubt, the bot asks. If key details are missing, it refuses.
@@ -130,4 +132,3 @@ The same shares feed a summary sent on the 1st of each month. It shows each pers
 - The duplicate question is only for photos. Typing an expense that is already saved adds it again.
 - Receipts in other currencies are refused. You type the SGD amount instead.
 - Receipts are sent one photo at a time. Albums are refused.
-- It is built for exactly two people.

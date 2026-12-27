@@ -2,7 +2,7 @@
   "name": "tally-bot-showcase",
   "version": "1.0.0",
   "private": true,
-  "description": "Product showcase of a Telegram bot that splits shared expenses between two people",
+  "description": "Product showcase of a Telegram bot for couples who live together and split their bills",
   "type": "module",
   "scripts": {
     "test": "vitest run",

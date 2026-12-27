@@ -1,6 +1,6 @@
 # Tally Bot
 
-**A Telegram bot that splits shared expenses between two people. Type `12.50 lunch` or send a receipt photo, and it works out who owes whom.**
+**A Telegram bot for couples who live together and split their bills. Type `12.50 lunch` or send a receipt photo, and it works out who owes whom.**
 
 **[Try the demo](https://bryan-seto.github.io/tally-bot/demo/)**
 
@@ -25,6 +25,8 @@ This repo is a public showcase: the product thinking, a demo to try, and a small
 My wife and I split expenses often, but we kept forgetting to record them until days later. We tried Splitwise, but found it hard to record expenses there too.
 
 So I built a bot for the chat we already use. Most expenses take one message: type `12.50 lunch`, or send a photo of the receipt.
+
+It's only for the two of you. It isn't meant for groups, such as friends on a trip or a shared house.
 
 ## How it works
 
