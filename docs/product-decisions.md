@@ -111,6 +111,8 @@ It counts each person's own share, because paying the bill for two people isn't 
 
 **Trade-off:** the message is three lines longer.
 
+The same shares feed a summary sent on the 1st of each month. It shows each person's total against the month before, then every category with each person's part. If the spending can't be read, the live bot sends nothing, because a wrong summary is worse than a missing one. The summary isn't in this demo or the sample code.
+
 ## 11. What testing changed
 
 | Seen in testing | Change |
