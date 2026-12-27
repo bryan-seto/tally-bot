@@ -115,7 +115,23 @@ It counts each person's own share, because paying the bill for two people isn't 
 
 The same shares feed a summary sent on the 1st of each month. It shows each person's total against the month before, then every category with each person's part. If the spending can't be read, the live bot sends nothing, because a wrong summary is worse than a missing one. The summary isn't in this demo or the sample code.
 
-## 11. What testing changed
+## 11. Phone payments: ask the payer first
+
+The first version saved every phone wallet payment as shared. It worked, but personal purchases also landed in the shared chat: a gift for the other person would have announced itself.
+
+| Option | Why not |
+|---|---|
+| Save all, undo the personal ones | The other person has already seen it |
+| Guess from the shop | The same shop sells the couple's groceries and a surprise |
+| **Ask only the person who paid** | Chosen: private by default, and one tap either way |
+
+Several waiting payments share one list, three at a time, with one button for all of them. There is one reminder in the evening. After a week without an answer, the payment is forgotten.
+
+**Trade-off:** every payment needs one tap, and a shared one that nobody answers is never recorded.
+
+This isn't in the demo or the sample code.
+
+## 12. What testing changed
 
 | Seen in testing | Change |
 |---|---|

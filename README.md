@@ -10,6 +10,7 @@ This repo is a public showcase: the product thinking, a demo to try, and a small
 
 ## What's new
 
+- **27 December 2026:** Paying with your phone's wallet can now start an expense by itself. The bot privately asks whoever paid if it was shared, and one tap answers. Nothing is saved or shown to the other person unless you say it was.
 - **27 December 2026:** On the 1st of every month, the bot now sends a summary of the month before: what each person spent, how that compares with the month before it, and the categories it went on.
 - **26 December 2026:** Every saved expense now also shows what each person has spent this month, and how much this expense added. It counts each person's own share, whoever paid.
 - **26 December 2026:** The bot now knows when to stay quiet. A clear expense saves straight away with one short message that shows how the total was worked out. If something is unclear, such as a misspelt name, it asks one question before saving. Chat like "Dinner at 7?" gets no reply, and "change to 14" offers to fix your last expense.
@@ -41,6 +42,7 @@ It's only for the two of you. It isn't meant for groups, such as friends on a tr
 | A receipt with an uncertain total | Says what it isn't sure about, and waits for **Confirm** |
 | A receipt dated more than 60 days ago | Asks if the date is right |
 | A monthly bill, added once | Records it on its day every month |
+| A phone wallet payment | Asks only the person who paid: **Shared** or **Not shared**. Saves nothing until they tap |
 | Nothing, on the 1st of the month | Sends last month's summary: each person's spending, by category, compared with the month before |
 | An unreadable receipt | Saves nothing, and says what to do next |
 | The same photo twice | Recognises it and adds nothing |
