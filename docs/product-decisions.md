@@ -119,7 +119,19 @@ It counts each person's own share, because paying the bill for two people isn't 
 
 **Trade-off:** the message is three lines longer.
 
-The same shares feed a summary sent on the 1st of each month. It shows each person's total against the month before, then every category with each person's part. If the spending can't be read, the live bot sends nothing, because a wrong summary is worse than a missing one. The summary isn't in this demo or the sample code.
+The same shares feed a summary sent on the 1st of each month. The first version listed every category with each person's part. It was accurate and nobody read it: it looked like a report, and the biggest category was Other.
+
+Two things changed. The category of a typed expense now comes from what the same name was saved as last time, then from a list of known shops and whole words, and only then from one short question to an AI model. And the summary now names things: two opening sentences, each category with the shops behind it ("Travel · $470.00" then "Ferry $300.00 · Harbour Hotel $100.00"), the three biggest buys and the most visited places. On 1 January the same is sent for the whole year.
+
+| Option | Result |
+|---|---|
+| Let an AI model write the whole summary | Reads well, but it can state an amount that is wrong |
+| Fixed text only | Always right, reads like a form |
+| **The bot works out every amount; an AI model words two sentences** | Chosen: if those sentences contain any number the bot didn't give it, they are replaced by a plain one |
+
+If the spending can't be read, the live bot sends nothing, because a wrong summary is worse than a missing one.
+
+**Trade-off:** each person's part of every category is gone from the message. The totals per person stay. The summary isn't in this demo or the sample code.
 
 ## 11. Phone payments: ask the payer first
 

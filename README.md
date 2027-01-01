@@ -10,6 +10,7 @@ This repo is a public showcase: the product thinking, a demo to try, and a small
 
 ## What's new
 
+- **1 January 2027:** The monthly summary now reads like a short note, not a report. It opens with two plain sentences on where the money went, then lists each category with the shops behind it, the three biggest buys and the places you went most. On 1 January it also sends a review of the whole year. The bot now remembers what a shop was saved as last time, so far fewer expenses end up under Other.
 - **1 January 2027:** You can now send a screenshot of a booking, order or payment, not just a receipt. If it shows one clear total, the bot saves it. If it shows no payment date, or only the day of a later visit, the expense counts as today.
 - **1 January 2027:** There's now a [guide](docs/apple-pay-guide.md) to making your own iPhone ask about each Apple Pay payment, with a small example server to try it with.
 - **1 January 2027:** When the bot privately asks whether a phone payment was shared, you can now pick how: the usual split, or the other person covers all of it. Each choice shows what they would owe. If you tap the wrong one, Change corrects the same expense, so nothing is counted twice.
@@ -48,7 +49,8 @@ It's only for the two of you. It isn't meant for groups, such as friends on a tr
 | A receipt dated more than 60 days ago | Asks if the date is right |
 | A monthly bill, added once | Records it on its day every month |
 | A phone wallet payment | Asks only the person who paid: the usual split, all of it for the other person, or **Not shared**. Saves nothing until they tap |
-| Nothing, on the 1st of the month | Sends last month's summary: each person's spending, by category, compared with the month before |
+| Nothing, on the 1st of the month | Sends last month's summary: two sentences on where the money went, each person's spending against the month before, each category with its main shops, and the biggest buys |
+| Nothing, on 1 January | Sends a review of the year: each person's spending, every category's share, the biggest months and buys, and the most visited shops |
 | An unreadable receipt | Saves nothing, and says what to do next |
 | The same photo twice | Recognises it and adds nothing |
 | A receipt that matches a saved expense | Shows the earlier one and asks if it's the same |
