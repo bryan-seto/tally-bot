@@ -10,6 +10,7 @@ This repo is a public showcase: the product thinking, a demo to try, and a small
 
 ## What's new
 
+- **1 January 2027:** There's now a [guide](docs/apple-pay-guide.md) to making your own iPhone ask about each Apple Pay payment, with a small example server to try it with.
 - **1 January 2027:** When the bot privately asks whether a phone payment was shared, you can now pick how: the usual split, or the other person covers all of it. Each choice shows what they would owe. If you tap the wrong one, Change corrects the same expense, so nothing is counted twice.
 - **27 December 2026:** Paying with your phone's wallet can now start an expense by itself. The bot privately asks whoever paid if it was shared, and one tap answers. Nothing is saved or shown to the other person unless you say it was.
 - **27 December 2026:** On the 1st of every month, the bot now sends a summary of the month before: what each person spent, how that compares with the month before it, and the categories it went on.
@@ -80,6 +81,8 @@ npm test
 | [`src/messages.ts`](src/messages.ts) | Every message the bot sends |
 
 The live bot uses TypeScript, Telegram, PostgreSQL and several AI models that back each other up. Its hosting, database and AI connection aren't included here.
+
+There's also an [example server](examples/wallet-server.mjs) for the [Apple Pay guide](docs/apple-pay-guide.md). It isn't part of the live bot.
 
 ## My role
 
