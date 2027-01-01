@@ -151,6 +151,7 @@
   var UNDONE_BEFORE = "This receipt was saved before and then undone, so it won't be saved again.\nTo add it, type it in, e.g. 12.50 lunch.";
   var TYPE_IT = "Send a clearer photo, or type it in, e.g. 12.50 lunch.";
   var DOUBTS = {
+    no_currency: "it doesn't say which currency, so I took it as SGD.",
     no_total_label: "I can't see a printed final total, so this may be a subtotal.",
     cut_off: "the total is cut off or covered.",
     several_totals: "more than one amount could be the final total.",
@@ -158,7 +159,7 @@
     unclear: "I can't tell for sure that it's the final total."
   };
   var REFUSALS = {
-    not_receipt: `\u274C This doesn't look like a receipt. Nothing saved.
+    not_receipt: `\u274C I can't find a purchase with a total in this photo. Nothing saved.
 ${TYPE_IT}`,
     several_receipts: "\u274C I can see more than one receipt. Nothing saved.\nSend one photo for each receipt.",
     foreign: "\u274C This receipt isn't in SGD. Nothing saved.\nType in the SGD amount you were charged, e.g. 12.50 lunch.",
@@ -343,11 +344,16 @@ Not changed yet`;
   function isOldDate(date, today2) {
     return (Date.parse(today2) - Date.parse(date)) / 864e5 > OLD_AFTER_DAYS;
   }
+  function fillScreen(purchase2, today2) {
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(purchase2.date) && purchase2.date <= today2 ? purchase2.date : today2;
+    return purchase2.currency ? { ...purchase2, date } : { ...purchase2, date, currency: "SGD", doubt: "no_currency" };
+  }
   function decide(reading, today2) {
-    if (!reading.isReceipt) return { action: "refuse", reason: "not_receipt" };
+    if (reading.kind === "other") return { action: "refuse", reason: "not_receipt" };
     if (reading.purchases.length > 1) return { action: "refuse", reason: "several_receipts" };
-    const purchase2 = reading.purchases[0];
-    if (!reading.complete || !purchase2) return { action: "refuse", reason: "incomplete" };
+    const found = reading.purchases[0];
+    if (!reading.complete || !found) return { action: "refuse", reason: "incomplete" };
+    const purchase2 = reading.kind === "payment_screen" ? fillScreen(found, today2) : found;
     if (purchase2.currency && purchase2.currency !== "SGD") return { action: "refuse", reason: "foreign" };
     const { description, amountCents, date, category } = purchase2;
     if (!purchase2.currency || amountCents === null || !Number.isSafeInteger(amountCents) || amountCents <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !description.trim()) {
@@ -364,13 +370,27 @@ Not changed yet`;
   var ledger = new Ledger();
   var log = $("log");
   var purchase = { currency: "SGD", category: "Food", isPrintedFinalTotal: true };
-  var receipt = (item, complete = true) => ({ isReceipt: true, complete, purchases: [item] });
+  var receipt = (item, complete = true) => ({ kind: "receipt", complete, purchases: [item] });
+  var nextWeek = today(new Date(Date.now() + 7 * 864e5));
   var samples = [
     {
       id: "clear",
       label: "Clear receipt",
       picture: "SUNRISE CAFE\n\nLaksa          9.80\nIced tea       3.20\n-------------------\nTOTAL     SGD 13.00",
       reading: receipt({ ...purchase, description: "Sunrise Cafe", amountCents: 1300, date: today() })
+    },
+    {
+      id: "booking",
+      label: "Booking screenshot",
+      picture: `< Booking confirmed
+
+Home Cleaning
+Visit on ${nextWeek}
+-------------------
+Cleaning     72.00
+GST (9%)      6.48
+TOTAL    SGD 78.48`,
+      reading: { ...receipt({ ...purchase, category: "Bills", description: "Home Cleaning", amountCents: 7848, date: nextWeek }), kind: "payment_screen" }
     },
     {
       id: "clear-2",

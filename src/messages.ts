@@ -11,6 +11,7 @@ export const UNDONE_BEFORE =
 const TYPE_IT = 'Send a clearer photo, or type it in, e.g. 12.50 lunch.';
 
 const DOUBTS: Record<Doubt, string> = {
+  no_currency: "it doesn't say which currency, so I took it as SGD.",
   no_total_label: "I can't see a printed final total, so this may be a subtotal.",
   cut_off: 'the total is cut off or covered.',
   several_totals: 'more than one amount could be the final total.',
@@ -19,7 +20,7 @@ const DOUBTS: Record<Doubt, string> = {
 };
 
 const REFUSALS: Record<Refusal, string> = {
-  not_receipt: `❌ This doesn't look like a receipt. Nothing saved.\n${TYPE_IT}`,
+  not_receipt: `❌ I can't find a purchase with a total in this photo. Nothing saved.\n${TYPE_IT}`,
   several_receipts: '❌ I can see more than one receipt. Nothing saved.\nSend one photo for each receipt.',
   foreign: "❌ This receipt isn't in SGD. Nothing saved.\nType in the SGD amount you were charged, e.g. 12.50 lunch.",
   incomplete: `❌ Part of this receipt is cut off or blurry. Nothing saved.\n${TYPE_IT}`,

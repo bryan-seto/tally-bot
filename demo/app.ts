@@ -13,12 +13,17 @@ const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) 
 const ledger = new Ledger();
 const log = $<HTMLDivElement>('log');
 const purchase = { currency: 'SGD', category: 'Food', isPrintedFinalTotal: true };
-const receipt = (item: ReceiptReading['purchases'][number], complete = true): ReceiptReading => ({ isReceipt: true, complete, purchases: [item] });
+const receipt = (item: ReceiptReading['purchases'][number], complete = true): ReceiptReading => ({ kind: 'receipt', complete, purchases: [item] });
+
+const nextWeek = today(new Date(Date.now() + 7 * 86_400_000));
 
 const samples: Sample[] = [
   { id: 'clear', label: 'Clear receipt',
     picture: 'SUNRISE CAFE\n\nLaksa          9.80\nIced tea       3.20\n-------------------\nTOTAL     SGD 13.00',
     reading: receipt({ ...purchase, description: 'Sunrise Cafe', amountCents: 1300, date: today() }) },
+  { id: 'booking', label: 'Booking screenshot',
+    picture: `< Booking confirmed\n\nHome Cleaning\nVisit on ${nextWeek}\n-------------------\nCleaning     72.00\nGST (9%)      6.48\nTOTAL    SGD 78.48`,
+    reading: { ...receipt({ ...purchase, category: 'Bills', description: 'Home Cleaning', amountCents: 7848, date: nextWeek }), kind: 'payment_screen' } },
   { id: 'clear-2', label: 'Same receipt, new photo',
     picture: ' SUNRISE CAFE\n\n Laksa         9.80\n Iced tea      3.20\n ------------------\n TOTAL    SGD 13.00',
     reading: receipt({ ...purchase, description: 'Sunrise Cafe', amountCents: 1300, date: today() }) },

@@ -6,7 +6,7 @@ import { decide as decideOn, isOldDate, type ReceiptReading } from '../src/recei
 
 const lunch = { description: 'Corner Cafe', amountCents: 1001, date: '2026-01-05', category: 'Food' };
 const reading = (purchase: Partial<ReceiptReading['purchases'][number]> = {}, rest: Partial<ReceiptReading> = {}): ReceiptReading => ({
-  isReceipt: true, complete: true, ...rest,
+  kind: 'receipt', complete: true, ...rest,
   purchases: [{ ...lunch, currency: 'SGD', isPrintedFinalTotal: true, ...purchase }],
 });
 const decide = (value: ReceiptReading, today = '2026-01-06') => decideOn(value, today);
@@ -60,10 +60,17 @@ describe('receipts', () => {
     expect(decide(reading(), '2026-03-07')).toEqual({ action: 'ask', expense: lunch, doubt: undefined, oldDate: true });
     expect(decide(reading({ doubt: 'cut_off' }), '2026-03-07')).toMatchObject({ doubt: 'cut_off', oldDate: true });
   });
+  it.each([['no date', ''], ['only a later visit', '2026-01-20']])('saves a payment screen under today when it shows %s', (_name, date) => {
+    expect(decide(reading({ date }, { kind: 'payment_screen' }))).toMatchObject({ action: 'save', expense: { date: '2026-01-06' } });
+  });
+  it('keeps the payment date a screen shows, and asks about a plain $', () => {
+    expect(decide(reading({}, { kind: 'payment_screen' }))).toMatchObject({ action: 'save', expense: { date: '2026-01-05' } });
+    expect(decide(reading({ currency: '' }, { kind: 'payment_screen' }))).toMatchObject({ action: 'ask', doubt: 'no_currency' });
+  });
   it.each([
-    ['not_receipt', reading({}, { isReceipt: false })],
+    ['not_receipt', reading({}, { kind: 'other' })],
     ['incomplete', reading({}, { complete: false })],
-    ['incomplete', { isReceipt: true, complete: true, purchases: [] }],
+    ['incomplete', { kind: 'receipt', complete: true, purchases: [] }],
     ['several_receipts', { ...reading(), purchases: [...reading().purchases, ...reading().purchases] }],
     ['foreign', reading({ currency: 'USD' })],
     ['missing_details', reading({ currency: '' })],

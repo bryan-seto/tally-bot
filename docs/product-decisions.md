@@ -14,6 +14,12 @@
 
 **Trade-off:** the bot sometimes asks about a receipt it read correctly. One extra tap costs less than a wrong balance.
 
+**Later change:** at first, anything that wasn't a receipt was refused, even a booking page with a clear total. People pay in apps too, so the test is now whether the picture shows one purchase with a clear total. Menus, bank balances, cancelled bookings and transfers to a person are still refused.
+
+A booking page often shows only the day of the visit, which may be weeks away. The expense then counts as today, when it was sent. A plain $ could be several currencies, so the bot asks before treating it as SGD.
+
+**Trade-off:** if the invoice comes on a later day and is sent too, the bot doesn't recognise it as the same expense.
+
 ## 2. Explain the doubt
 
 The first review card only said to check the receipt. That left the person to find the problem. The card now names it: no printed total, a covered total, several possible totals, or handwriting. It also says what to do if the amount is wrong.
@@ -144,6 +150,7 @@ This isn't in the demo or the sample code.
 
 ## Known gaps
 
+- A booking and its later invoice can both be saved, because the duplicate check compares the amount and date.
 - Only the message you tap is updated. An older message about the same expense can still show the previous amount.
 - The duplicate question is only for photos. Typing an expense that is already saved adds it again.
 - Receipts in other currencies are refused. You type the SGD amount instead.

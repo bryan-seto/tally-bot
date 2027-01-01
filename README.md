@@ -10,6 +10,7 @@ This repo is a public showcase: the product thinking, a demo to try, and a small
 
 ## What's new
 
+- **1 January 2027:** You can now send a screenshot of a booking, order or payment, not just a receipt. If it shows one clear total, the bot saves it. If it shows no payment date, or only the day of a later visit, the expense counts as today.
 - **1 January 2027:** There's now a [guide](docs/apple-pay-guide.md) to making your own iPhone ask about each Apple Pay payment, with a small example server to try it with.
 - **1 January 2027:** When the bot privately asks whether a phone payment was shared, you can now pick how: the usual split, or the other person covers all of it. Each choice shows what they would owe. If you tap the wrong one, Change corrects the same expense, so nothing is counted twice.
 - **27 December 2026:** Paying with your phone's wallet can now start an expense by itself. The bot privately asks whoever paid if it was shared, and one tap answers. Nothing is saved or shown to the other person unless you say it was.
@@ -41,6 +42,8 @@ It's only for the two of you. It isn't meant for groups, such as friends on a tr
 | `change to 14` | Offers to change your last expense, and names it |
 | Several expenses, one unclear | Saves the clear ones and asks about the other |
 | A clear receipt photo | Saves it and offers **Undo** |
+| A booking, order or payment screenshot with a clear total | Saves it like a receipt, under today if no payment date is shown |
+| A menu, bank balance or transfer to a person | Saves nothing |
 | A receipt with an uncertain total | Says what it isn't sure about, and waits for **Confirm** |
 | A receipt dated more than 60 days ago | Asks if the date is right |
 | A monthly bill, added once | Records it on its day every month |
