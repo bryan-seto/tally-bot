@@ -10,6 +10,7 @@ This repo is a public showcase: the product thinking, a demo to try, and a small
 
 ## What's new
 
+- **1 January 2027:** When the bot privately asks whether a phone payment was shared, you can now pick how: the usual split, or the other person covers all of it. Each choice shows what they would owe. If you tap the wrong one, Change corrects the same expense, so nothing is counted twice.
 - **27 December 2026:** Paying with your phone's wallet can now start an expense by itself. The bot privately asks whoever paid if it was shared, and one tap answers. Nothing is saved or shown to the other person unless you say it was.
 - **27 December 2026:** On the 1st of every month, the bot now sends a summary of the month before: what each person spent, how that compares with the month before it, and the categories it went on.
 - **26 December 2026:** Every saved expense now also shows what each person has spent this month, and how much this expense added. It counts each person's own share, whoever paid.
@@ -42,7 +43,7 @@ It's only for the two of you. It isn't meant for groups, such as friends on a tr
 | A receipt with an uncertain total | Says what it isn't sure about, and waits for **Confirm** |
 | A receipt dated more than 60 days ago | Asks if the date is right |
 | A monthly bill, added once | Records it on its day every month |
-| A phone wallet payment | Asks only the person who paid: **Shared** or **Not shared**. Saves nothing until they tap |
+| A phone wallet payment | Asks only the person who paid: the usual split, all of it for the other person, or **Not shared**. Saves nothing until they tap |
 | Nothing, on the 1st of the month | Sends last month's summary: each person's spending, by category, compared with the month before |
 | An unreadable receipt | Saves nothing, and says what to do next |
 | The same photo twice | Recognises it and adds nothing |
