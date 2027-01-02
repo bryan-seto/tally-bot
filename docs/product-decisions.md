@@ -149,7 +149,26 @@ Several waiting payments share one list, three at a time, with one button for al
 
 This isn't in the demo or the sample code.
 
-## 12. What testing changed
+## 12. Categories: guess first, then ask
+
+Most shops are easy: the bot has seen them before, or a rule knows them. The rest went to an AI model. On a small check it was right about half the time, and it never said when it wasn't sure.
+
+| Option | Why not |
+|---|---|
+| Let the AI decide quietly | Wrong too often on shops the rules don't know, and nobody notices |
+| Ask before saving | The expense waits for a detail that doesn't change who owes what |
+| **Save the guess, ask in the same message** | Chosen: nothing waits, and one tap fixes it |
+
+- A guess that nobody confirmed teaches the bot nothing. Only an answer does, so one wrong guess can't spread to the next visit.
+- A marketplace sells everything, so its name alone is asked about every time.
+- On a photo of an order, the items can decide instead of the shop's name. If they don't agree, the bot asks.
+- On a trip, a ride is travel, but the same ride next week isn't. So a trip is switched on for a set number of days, ends by itself, and teaches nothing.
+
+**Trade-off:** a new shop brings one more question, and a question nobody answers leaves the guess in place.
+
+This isn't in the demo or the sample code.
+
+## 13. What testing changed
 
 | Seen in testing | Change |
 |---|---|

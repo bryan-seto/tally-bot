@@ -10,6 +10,7 @@ This repo is a public showcase: the product thinking, a demo to try, and a small
 
 ## What's new
 
+- **2 January 2027:** When the bot doesn't know a shop, it now saves its best guess for the category and asks in the same message. One tap answers, and it remembers the shop. Photos can now be sorted by what was bought, not only by the shop's name, and `/trip` counts food, rides and shopping as travel until the trip ends.
 - **1 January 2027:** The monthly summary now reads like a short note, not a report. It opens with two plain sentences on where the money went, then lists each category with the shops behind it, the three biggest buys and the places you went most. On 1 January it also sends a review of the whole year. The bot now remembers what a shop was saved as last time, so far fewer expenses end up under Other.
 - **1 January 2027:** You can now send a screenshot of a booking, order or payment, not just a receipt. If it shows one clear total, the bot saves it. If it shows no payment date, or only the day of a later visit, the expense counts as today.
 - **1 January 2027:** There's now a [guide](docs/apple-pay-guide.md) to making your own iPhone ask about each Apple Pay payment, with a small example server to try it with.
@@ -38,6 +39,8 @@ It's only for the two of you. It isn't meant for groups, such as friends on a tr
 | You send | The bot does |
 |---|---|
 | `12.50 lunch` | Saves it, splits it, and shows what each person has spent this month and the new total |
+| `18.50 maple loft`, a shop it doesn't know | Saves it with a guessed category, asks what it was for, and remembers the answer |
+| `/trip` | Counts food, rides and shopping as travel for the days you choose |
 | `8 taxi paid by Samm` | Asks who paid, and saves nothing until you tap |
 | `Dinner at 7?` | Nothing. It's chat |
 | `change to 14` | Offers to change your last expense, and names it |
